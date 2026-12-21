@@ -153,7 +153,9 @@ describe('投票', () => {
     assert.equal(res.data.remaining, 4);
     assert.deepEqual(res.data.voted, [workIds[0]]);
     const mine = env.get({ action: 'myvotes', voter_id: voter(1) }).data;
-    assert.deepEqual(mine, { voted: [workIds[0]], remaining: 4 });
+    assert.deepEqual(mine.voted, [workIds[0]]);
+    assert.equal(mine.remaining, 4);
+    assert.equal(mine.vote_ids.length, 1);
   });
 
   test('不可重複投同一作品', () => {
@@ -223,6 +225,47 @@ describe('投票', () => {
     admin(env, 'reveal');
     const results = env.get({ action: 'state' }).data.results;
     assert.equal(results.reduce((sum, r) => sum + r.votes, 0), 5);
+  });
+
+  describe('前端產生的投票編號', () => {
+    const voteWithId = (workId, voteId, v = voter(1)) =>
+      env.post({ action: 'vote', work_id: workId, voter_id: v, vote_id: voteId });
+
+    test('同一個編號重送只寫一次，並回成功', () => {
+      admin(env, 'setConfig', { patch: { voting_open: true } });
+      const first = voteWithId(workIds[0], 'c_retry0001');
+      const again = voteWithId(workIds[0], 'c_retry0001');
+      assert.equal(first.ok, true, first.message);
+      assert.equal(again.ok, true, again.message);
+      assert.deepEqual(again.data, first.data);
+      assert.deepEqual(first.data.vote_ids, ['c_retry0001']);
+      assert.equal(env.sheets.Votes.getLastRow(), 2, '只多一列');
+    });
+
+    test('投票關閉後，重送已寫入的票仍回成功', () => {
+      admin(env, 'setConfig', { patch: { voting_open: true } });
+      voteWithId(workIds[0], 'c_late00001');
+      admin(env, 'setConfig', { patch: { voting_open: false } });
+      assert.equal(voteWithId(workIds[0], 'c_late00001').ok, true);
+      assert.equal(voteWithId(workIds[1], 'c_late00002').error, 'VOTING_CLOSED');
+    });
+
+    test('同時重送而寫了兩列，算票時只算一次', () => {
+      admin(env, 'setConfig', { patch: { voting_open: true, allow_repeat: true } });
+      const sheet = env.sheets.Votes;
+      sheet.appendRow(['c_dup000001', workIds[0], voter(2), '2026-12-30T12:00:00Z']);
+      sheet.appendRow(['c_dup000001', workIds[0], voter(2), '2026-12-30T12:00:01Z']);
+      const mine = env.get({ action: 'myvotes', voter_id: voter(2) }).data;
+      assert.deepEqual(mine.voted, [workIds[0]]);
+      assert.equal(mine.remaining, 4);
+    });
+
+    test('別人的編號或格式錯誤會被拒絕', () => {
+      admin(env, 'setConfig', { patch: { voting_open: true } });
+      voteWithId(workIds[0], 'c_owner0001', voter(3));
+      assert.equal(voteWithId(workIds[0], 'c_owner0001', voter(4)).error, 'VALIDATION');
+      assert.equal(voteWithId(workIds[0], 'bad id!').error, 'VALIDATION');
+    });
   });
 
   test('無效的裝置識別', () => {

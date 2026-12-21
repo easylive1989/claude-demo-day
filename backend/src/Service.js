@@ -220,18 +220,39 @@ function requireVoterId_(value) {
   return id;
 }
 
+function requireVoteId_(value) {
+  const id = String(value || '');
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new AppError_('VALIDATION', '投票編號無效，請重新整理頁面');
+  return id;
+}
+
 function votesOf_(voterId, votes) {
   return votes.filter((v) => v.voter_id === voterId).map((v) => v.work_id);
 }
 
+/** 回傳給前端的「我的投票」：作品與對應的投票編號一一對齊。 */
+function myVotesFrom_(voterId, effective, config) {
+  const mine = effective.filter((v) => v.voter_id === voterId);
+  return {
+    voted: mine.map((v) => v.work_id),
+    vote_ids: mine.map((v) => v.vote_id),
+    remaining: Math.max(0, config.votes_per_voter - mine.length),
+  };
+}
+
 /**
  * 依寫入順序套用投票規則，回傳「有效票」。
- * 投票不排隊（不取全域鎖），同一裝置同時送出的票可能都被寫入；
- * 這裡保證每台裝置只算最早的 votes_per_voter 票，且 allow_repeat 關閉時同一作品只算一次。
+ * 投票檢查不排隊，同一裝置同時送出的票可能都被寫入；這裡保證：
+ * - 同一個投票編號（前端重送）只算一次
+ * - 每台裝置只算最早的 votes_per_voter 票
+ * - allow_repeat 關閉時同一作品只算一次
  */
 function effectiveVotes_(rows, config) {
   const perVoter = {};
+  const seen = {};
   return rows.filter((v) => {
+    if (v.vote_id && seen[v.vote_id]) return false;
+    seen[v.vote_id] = true;
     const mine = perVoter[v.voter_id] || (perVoter[v.voter_id] = []);
     if (mine.length >= config.votes_per_voter) return false;
     if (!config.allow_repeat && mine.indexOf(v.work_id) >= 0) return false;
@@ -247,36 +268,47 @@ function readEffectiveVotes_(config) {
 function getMyVotes_(voterIdRaw) {
   const voterId = requireVoterId_(voterIdRaw);
   const config = readConfig_();
-  const voted = votesOf_(voterId, readEffectiveVotes_(config));
-  return { voted: voted, remaining: Math.max(0, config.votes_per_voter - voted.length) };
+  return myVotesFrom_(voterId, readEffectiveVotes_(config), config);
 }
 
+/**
+ * 投一票。前端會先產生 vote_id 再送出，回應遺失而重送時，
+ * 後端認得同一個編號，直接回成功、不會再寫一次（idempotent）。
+ */
 function castVote_(body) {
   const voterId = requireVoterId_(body.voter_id);
   const workId = String(body.work_id || '');
+  const voteId = body.vote_id ? requireVoteId_(body.vote_id) : newId_('v');
   const config = readConfig_();
-  if (!config.voting_open) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
-
-  const work = getPublicWork_(workId);
-  if (work.is_sample) throw new AppError_('VALIDATION', '範例作品不參加投票');
 
   // 讀取與檢查都在鎖外平行進行；同一裝置同時送出而多寫的票，由 effectiveVotes_ 在算票時排除
   const table = openTable_(SHEETS.VOTES);
-  const voted = votesOf_(voterId, effectiveVotes_(table.all(), config));
+  const rows = table.all();
+  const existing = rows.filter((v) => v.vote_id === voteId)[0];
+  if (existing) {
+    if (existing.voter_id !== voterId) throw new AppError_('VALIDATION', '投票編號無效，請重新整理頁面');
+    return myVotesFrom_(voterId, effectiveVotes_(rows, config), config);
+  }
+
+  if (!config.voting_open) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
+  const work = getPublicWork_(workId);
+  if (work.is_sample) throw new AppError_('VALIDATION', '範例作品不參加投票');
+
+  const voted = votesOf_(voterId, effectiveVotes_(rows, config));
   if (voted.length >= config.votes_per_voter) {
     throw new AppError_('NO_VOTES_LEFT', '你的 ' + config.votes_per_voter + ' 票都投完了');
   }
   if (!config.allow_repeat && voted.indexOf(workId) >= 0) {
     throw new AppError_('ALREADY_VOTED', '你已經投過這件作品了');
   }
-  const row = { vote_id: newId_('v'), work_id: workId, voter_id: voterId, voted_at: now_().toISOString() };
+  const row = { vote_id: voteId, work_id: workId, voter_id: voterId, voted_at: now_().toISOString() };
   // 試算表同時 appendRow 會互相覆蓋，所以只有「寫入一列」這一步要排隊，並在放鎖前 flush
   withLock_(() => {
     table.append(row);
     SpreadsheetApp.flush();
   });
-  voted.push(workId);
-  return { voted: voted, remaining: Math.max(0, config.votes_per_voter - voted.length) };
+  rows.push(row);
+  return myVotesFrom_(voterId, effectiveVotes_(rows, config), config);
 }
 
 // ---------- 排名與狀態 ----------

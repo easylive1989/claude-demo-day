@@ -14,6 +14,7 @@ const { values: opt } = parseArgs({
     mode: { type: 'string', default: 'burst' }, // burst：全部同時送；spread：在 seconds 秒內隨機分散
     seconds: { type: 'string', default: '60' },
     readers: { type: 'string', default: '0' }, // 同時有幾支手機在輪詢作品牆
+    dup: { type: 'string', default: '0' }, // 0~1：每票有多少機率同時重送一次（模擬回應遺失後前端重送）
     run: { type: 'string', default: String(Date.now()).slice(-6) },
   },
 });
@@ -26,6 +27,7 @@ if (!API || !API.startsWith('http')) {
 const VOTERS = Number(opt.voters);
 const VOTES = Number(opt.votes);
 const SPREAD_MS = Number(opt.seconds) * 1000;
+const DUP = Number(opt.dup);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -73,13 +75,22 @@ const voterIds = Array.from({ length: VOTERS }, (_, i) => `loadtest-${opt.run}-$
 const voteResults = [];
 const readResults = [];
 let done = false;
+let dupSent = 0;
 
 async function voter(id, index) {
   // 每人投 VOTES 次；allow_repeat 關閉時盡量投不同作品
   for (let v = 0; v < VOTES; v++) {
     if (opt.mode === 'spread') await sleep(Math.random() * (SPREAD_MS / VOTES));
     const work = candidates[(index + v) % candidates.length];
-    voteResults.push({ voter: id, ...(await call('POST', { action: 'vote', work_id: work.work_id, voter_id: id })) });
+    const body = { action: 'vote', work_id: work.work_id, voter_id: id, vote_id: `${id}-v${v}` };
+    if (Math.random() < DUP) {
+      // 同一票同時送兩次：兩個都該回成功，後端只算一票
+      const [a, b] = await Promise.all([call('POST', body), call('POST', body)]);
+      dupSent++;
+      voteResults.push({ voter: id, vote_id: body.vote_id, ...a }, { voter: id, vote_id: body.vote_id, ...b, dup: true });
+    } else {
+      voteResults.push({ voter: id, vote_id: body.vote_id, ...(await call('POST', body)) });
+    }
   }
 }
 
@@ -90,7 +101,7 @@ async function reader() {
   }
 }
 
-console.log(`\n開始：${VOTERS} 人 × ${VOTES} 票，模式 ${opt.mode}${opt.mode === 'spread' ? `（${opt.seconds} 秒內）` : ''}，另有 ${opt.readers} 支手機輪詢`);
+console.log(`\n開始：${VOTERS} 人 × ${VOTES} 票，模式 ${opt.mode}${opt.mode === 'spread' ? `（${opt.seconds} 秒內）` : ''}，另有 ${opt.readers} 支手機輪詢${DUP ? `，約 ${Math.round(DUP * 100)}% 的票重送` : ''}`);
 const t0 = performance.now();
 const readers = Array.from({ length: Number(opt.readers) }, reader);
 await Promise.all(voterIds.map(voter));
@@ -114,7 +125,9 @@ for (let i = 0; i < voterIds.length; i += 15) {
     if (r.data.voted.length > state.data.votes_per_voter) overLimit++;
   });
 }
-const succeeded = voteResults.filter((r) => r.ok).length;
-console.log(`\n[核對] 成功回應 ${succeeded} 票，後端記錄 ${recorded} 票，超過上限的人 ${overLimit}`);
+// 同一個 vote_id 不論送幾次都只算一票
+const succeeded = new Set(voteResults.filter((r) => r.ok).map((r) => r.vote_id)).size;
+if (dupSent) console.log(`\n[重送] ${dupSent} 票送了兩次`);
+console.log(`\n[核對] 成功的票 ${succeeded} 張，後端記錄 ${recorded} 票，超過上限的人 ${overLimit}`);
 console.log(recorded === succeeded && overLimit === 0 ? '  ✓ 票數一致' : '  ✗ 票數不一致，請檢查');
 console.log(`\n測試裝置識別前綴：loadtest-${opt.run}-`);

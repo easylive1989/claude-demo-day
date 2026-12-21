@@ -1,9 +1,9 @@
-import { apiGet, apiPost } from './api.js';
+import { apiGet } from './api.js';
 import { h, categoryOf, toast, prefersReducedMotion } from './ui.js';
-import { getVoterId, getLocalVotes, setLocalVotes } from './voter.js';
+import { addPending, currentVotes, newVoteId } from './voter.js';
+import { votes, flushPending, syncFromServer } from './votesync.js';
 
 const workId = new URLSearchParams(location.search).get('id') || '';
-const voterId = getVoterId();
 const loading = document.getElementById('loading');
 const voteBtn = document.getElementById('vote-btn');
 const note = document.getElementById('vote-note');
@@ -11,8 +11,6 @@ const shells = document.getElementById('shells');
 
 let work = null;
 let state = null;
-let mine = getLocalVotes() || { voted: [], remaining: null };
-let busy = false;
 
 function renderWork() {
   const cat = categoryOf(work.category);
@@ -37,7 +35,8 @@ function renderDock() {
   dock.hidden = false;
 
   const total = state.votes_per_voter;
-  const remaining = mine.remaining ?? total;
+  const mine = currentVotes(total);
+  const remaining = mine.remaining;
   const spent = Math.max(0, total - remaining);
   if (shells.children.length !== total) {
     shells.replaceChildren(...Array.from({ length: total }, () => h('span', { class: 'shell' })));
@@ -60,18 +59,12 @@ function renderDock() {
   } else if (remaining <= 0) {
     label = '票已用完'; disabled = true; text = `${total} 票都投完了，謝謝你`;
   }
-  if (busy) { label = '投票中…'; disabled = true; }
+  // 送出中的票畫面上已算進去；註明一下，讓人知道別急著關掉
+  if (mine.pending.length) text += `（${mine.pending.length} 票送出中）`;
 
   voteBtn.textContent = label;
   voteBtn.disabled = disabled;
   note.textContent = text;
-}
-
-async function syncMyVotes() {
-  try {
-    mine = await apiGet('myvotes', { voter_id: voterId });
-    setLocalVotes(mine);
-  } catch { /* 沿用本機紀錄 */ }
 }
 
 function celebrate(color) {
@@ -105,24 +98,22 @@ function celebrate(color) {
   setTimeout(() => burst.remove(), 1700);
 }
 
-voteBtn.addEventListener('click', async () => {
-  if (busy) return;
-  busy = true;
+// 按下就先算投了：畫面立刻更新、放煙火，票在背景送出（見 votesync.js）
+voteBtn.addEventListener('click', () => {
+  if (voteBtn.disabled || !work || !state) return;
+  celebrate(categoryOf(work.category).color);
+  addPending({ vote_id: newVoteId(), work_id: work.work_id, title: work.title, at: Date.now() });
   renderDock();
-  try {
-    const result = await apiPost({ action: 'vote', work_id: work.work_id, voter_id: voterId }, { retries: 1 });
-    celebrate(categoryOf(work.category).color);
-    mine = result;
-    setLocalVotes(mine);
-    toast(`投好了，還有 ${result.remaining} 票`);
-  } catch (err) {
-    if (['VOTING_CLOSED', 'NOT_FOUND'].includes(err.code)) state = await apiGet('state').catch(() => state);
-    await syncMyVotes();
-    toast(err.message, 'error');
-  } finally {
-    busy = false;
-    renderDock();
-  }
+  toast(`投好了，還有 ${currentVotes(state.votes_per_voter).remaining} 票`);
+  flushPending();
+});
+
+votes.addEventListener('change', () => renderDock());
+votes.addEventListener('failed', async ({ detail }) => {
+  const { item, error } = detail;
+  renderDock();
+  toast(`「${item.title || '這件作品'}」的票沒有投出去：${error.message}`, 'error');
+  if (error.code === 'VOTING_CLOSED') await refreshState();
 });
 
 async function refreshState() {
@@ -147,8 +138,8 @@ async function init() {
   }
   renderWork();
   renderDock();
-  await syncMyVotes();
-  renderDock();
+  await syncFromServer();
+  flushPending();
 }
 
 init();

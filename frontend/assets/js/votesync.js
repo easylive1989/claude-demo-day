@@ -1,0 +1,72 @@
+// 在背景把「送出中的票」送到後端，並在成功或失敗時通知頁面更新。
+// 頁面用 votes.addEventListener('change' | 'failed', ...) 接收通知。
+import { apiGet, apiPost } from './api.js';
+import { getVoterId, getPending, removePending, setLocalVotes } from './voter.js';
+
+export const votes = new EventTarget();
+
+// 暫時性的錯誤：票留在佇列裡稍後再送
+const TRANSIENT = new Set(['NETWORK', 'BUSY']);
+// 雖然回錯誤，但這件作品其實已經投到了
+const ALREADY_COUNTED = new Set(['ALREADY_VOTED']);
+const RETRY_DELAYS = [4000, 10000, 20000, 30000];
+
+const inflight = new Map();
+let retryTimer = null;
+let retryCount = 0;
+
+function emit(type, detail) {
+  votes.dispatchEvent(new CustomEvent(type, { detail }));
+}
+
+/** 用後端的投票紀錄校正本機：已經寫入的送出中票就移除。 */
+export function reconcile(server) {
+  setLocalVotes(server);
+  const landed = new Set(server.vote_ids || []);
+  getPending().forEach((p) => { if (landed.has(p.vote_id)) removePending(p.vote_id); });
+  emit('change');
+}
+
+export async function syncFromServer() {
+  try {
+    reconcile(await apiGet('myvotes', { voter_id: getVoterId() }));
+  } catch { /* 沿用本機紀錄 */ }
+}
+
+function send(item) {
+  if (inflight.has(item.vote_id)) return inflight.get(item.vote_id);
+  const task = apiPost(
+    { action: 'vote', work_id: item.work_id, voter_id: getVoterId(), vote_id: item.vote_id },
+    { retries: 2, keepalive: true },
+  ).then((result) => {
+    removePending(item.vote_id);
+    reconcile(result);
+    return 'ok';
+  }, async (err) => {
+    if (TRANSIENT.has(err.code)) return 'retry';
+    removePending(item.vote_id);
+    if (!ALREADY_COUNTED.has(err.code)) emit('failed', { item, error: err });
+    await syncFromServer();
+    return 'failed';
+  }).finally(() => inflight.delete(item.vote_id));
+  inflight.set(item.vote_id, task);
+  return task;
+}
+
+/** 送出所有送出中的票；有暫時性失敗就排程稍後再試。 */
+export async function flushPending() {
+  const list = getPending();
+  if (!list.length) { retryCount = 0; return; }
+  const results = await Promise.all(list.map(send));
+  emit('change');
+  clearTimeout(retryTimer);
+  if (results.includes('retry')) {
+    retryTimer = setTimeout(flushPending, RETRY_DELAYS[Math.min(retryCount++, RETRY_DELAYS.length - 1)]);
+  } else {
+    retryCount = 0;
+  }
+}
+
+// 恢復網路或回到頁面時馬上補送
+addEventListener('online', () => flushPending());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushPending(); });

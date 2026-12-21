@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["dev/server.mjs"],
       "port": 8787
+    },
+    {
+      "name": "demo-day-slow",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": ["LATENCY_MS=3000", "node", "dev/server.mjs"],
+      "port": 8787
     }
   ]
 }

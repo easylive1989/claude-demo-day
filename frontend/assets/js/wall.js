@@ -1,6 +1,7 @@
 import { apiGet } from './api.js';
-import { h, categoryOf } from './ui.js';
-import { getLocalVotes } from './voter.js';
+import { h, categoryOf, toast } from './ui.js';
+import { currentVotes } from './voter.js';
+import { votes, flushPending, syncFromServer } from './votesync.js';
 
 const list = document.getElementById('works');
 const loading = document.getElementById('loading');
@@ -21,15 +22,14 @@ function renderStatus() {
   const [text, cls] = votingText(state);
   pill.textContent = text;
   pill.className = `pill ${cls}`;
-  const mine = getLocalVotes();
-  const remaining = mine ? mine.remaining : state.votes_per_voter;
+  const { remaining } = currentVotes(state.votes_per_voter);
   document.getElementById('my-votes').textContent = state.voting_open ? `你還有 ${remaining} 票` : '';
   document.getElementById('submit-link').hidden = !state.submission_open;
 }
 
 function renderWorks() {
   const filter = filters.querySelector('input:checked').value;
-  const voted = new Set(getLocalVotes()?.voted || []);
+  const voted = new Set(currentVotes().voted);
   const shown = works.filter((w) => !filter || w.category === filter);
   document.getElementById('count').textContent = `共 ${works.length} 件作品`;
 
@@ -73,5 +73,11 @@ async function refresh() {
 
 filters.addEventListener('change', renderWorks);
 refresh();
+// 上次沒送完的票，打開作品牆時補送
+votes.addEventListener('change', () => { if (state) { renderStatus(); renderWorks(); } });
+votes.addEventListener('failed', ({ detail }) => {
+  toast(`「${detail.item.title || '一件作品'}」的票沒有投出去：${detail.error.message}`, 'error');
+});
+syncFromServer().then(flushPending);
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

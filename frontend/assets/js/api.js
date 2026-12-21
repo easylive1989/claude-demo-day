@@ -37,12 +37,14 @@ export function apiGet(action, params = {}) {
 
 /**
  * Apps Script 不支援 CORS preflight，所以用 text/plain 送 JSON。
- * 寫入動作預設不自動重送，避免重複寫入。
+ * 寫入動作預設不自動重送，避免重複寫入（投票有 vote_id，可以安全重送）。
+ * keepalive：離開頁面後瀏覽器仍會把請求送完。
  */
-export function apiPost(body, { retries = 0 } = {}) {
+export function apiPost(body, { retries = 0, keepalive = false } = {}) {
   return request(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(body),
+    keepalive,
   }, { retries });
 }
