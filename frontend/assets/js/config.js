@@ -1,0 +1,11 @@
+// 部署 Apps Script 後，把 Web App 網址填在 PROD_API_URL。
+const PROD_API_URL = '';
+
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+export const API_URL = isLocal || !PROD_API_URL ? '/api' : PROD_API_URL;
+
+/** 網站根目錄（所有頁面都放在同一層），給 QR Code 與分享連結用。 */
+export const SITE_BASE = new URL('./', location.href).href;
+
+export const workUrl = (id) => `${SITE_BASE}work.html?id=${encodeURIComponent(id)}`;

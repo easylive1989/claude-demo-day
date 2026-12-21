@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>作品｜Claude Community Taiwan 年終 Demo Day</title>
+  <meta name="theme-color" content="#17143f">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script type="module" src="assets/js/work.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">年終 Demo Day<small>Claude Community Taiwan</small></a>
+    <a class="btn is-quiet is-small" href="./">所有作品</a>
+  </header>
+
+  <main id="main">
+    <p class="loading" id="loading">正在載入作品…</p>
+
+    <article id="work" hidden>
+      <div class="work-head">
+        <span class="category" id="category"><span class="spark" aria-hidden="true"></span><span id="category-label"></span></span>
+        <h1 id="title"></h1>
+        <dl class="facts">
+          <div><dt>作者</dt><dd id="author"></dd></div>
+          <div id="table-wrap" hidden><dt>Demo 桌</dt><dd class="table-no" id="table"></dd></div>
+        </dl>
+      </div>
+
+      <div class="preview">
+        <iframe id="frame" title="作品預覽"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-modals"
+          allow="autoplay; microphone; fullscreen; accelerometer; gyroscope"
+          loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <div class="preview-bar">
+          <span>畫面空白就用新分頁開</span>
+          <a class="btn is-quiet is-small" id="open-link" target="_blank" rel="noopener noreferrer">新分頁試玩</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <div class="vote-dock" id="dock" hidden>
+    <div class="vote-dock-inner">
+      <div>
+        <div class="shells" id="shells" aria-hidden="true"></div>
+        <div class="note" id="vote-note"></div>
+      </div>
+      <button class="btn" type="button" id="vote-btn" disabled>投這件一票</button>
+    </div>
+  </div>
+</body>
+</html>

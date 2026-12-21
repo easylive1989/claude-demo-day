@@ -1,0 +1,179 @@
+/* 主螢幕：投影機 16:9，字級以 vh 計算，遠處也看得清楚 */
+body.screen {
+  overflow: hidden;
+  height: 100vh;
+  cursor: none;
+}
+body.screen[data-mode='start'] { cursor: auto; }
+
+.stage, .interlude, .reveal, .start, .fireworks {
+  position: fixed;
+  inset: 0;
+}
+
+/* ---------- 作品輪播 ---------- */
+.stage {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  visibility: hidden;
+}
+body[data-mode='rotation'] .stage { visibility: visible; }
+.frame-holder { position: relative; background: #fff; }
+.frame-holder iframe {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  border: 0;
+  background: #fff;
+}
+.lower-third {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 3vh 4vw;
+  padding: 2.2vh 3vw 2.6vh;
+  background: var(--sky);
+  border-top: 3px solid var(--spark, var(--haze));
+}
+.now-playing h1 {
+  font-size: 5.6vh;
+  line-height: 1.15;
+  margin: 0.4vh 0;
+  overflow-wrap: anywhere;
+}
+.np-category, .np-author, .np-count { margin: 0; }
+.np-category {
+  display: flex; align-items: center; gap: 0.8vw;
+  font-size: 2.3vh; color: var(--spark, var(--ink-soft));
+}
+.np-category .spark { width: 1.4vh; height: 1.4vh; }
+#np-table { color: var(--sodium); margin-left: 1.2vw; }
+.np-author { font-size: 2.8vh; color: var(--ink-soft); }
+.np-count { font-size: 1.8vh; color: var(--ink-faint); margin-top: 0.6vh; }
+.progress {
+  height: 4px;
+  margin-top: 1.6vh;
+  background: var(--haze);
+  border-radius: 2px;
+  overflow: hidden;
+  max-width: 60vw;
+}
+.progress span {
+  display: block; height: 100%; width: 0;
+  background: var(--spark, var(--sodium));
+}
+.scan { text-align: center; }
+.scan .qr { width: 16vh; margin: 0 auto; }
+.scan p { margin: 0.8vh 0 0; font-size: 2vh; color: var(--ink-soft); }
+
+/* ---------- 煙火畫布 ---------- */
+.fireworks {
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  display: none;
+}
+body[data-mode='interlude'] .fireworks,
+body[data-mode='reveal'] .fireworks { display: block; }
+
+/* ---------- 拍手煙火 ---------- */
+.interlude {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 9vh;
+  text-align: center;
+}
+body[data-mode='interlude'] .interlude { display: flex; }
+.interlude h1 { font-size: 9vh; }
+.interlude p { margin: 1vh 0 0; font-size: 3vh; color: var(--ink-soft); }
+.meter {
+  width: 36vw; height: 1.2vh; margin-top: 3vh;
+  border-radius: 1vh; background: var(--sky-raised); overflow: hidden;
+}
+.meter span { display: block; height: 100%; width: 0; background: var(--sodium); transition: width 0.08s linear; }
+
+/* ---------- 揭曉 ---------- */
+.reveal {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 6;
+}
+body[data-mode='reveal'] .reveal { display: flex; }
+.reveal-inner {
+  max-width: 86vw;
+  padding: 6vh 7vw;
+  /* 讓文字在煙火前面仍然清楚 */
+  background: radial-gradient(closest-side, rgb(23 20 63 / 0.82), rgb(23 20 63 / 0.55) 70%, transparent);
+}
+.reveal .place {
+  font-family: var(--font-display);
+  font-size: 5vh;
+  color: var(--sodium);
+  margin: 0;
+}
+.reveal .winner-title {
+  font-size: 11vh;
+  line-height: 1.1;
+  margin: 1.5vh 0;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 4vh rgb(23 20 63 / 0.9);
+}
+.reveal .winner-author { font-size: 4vh; color: var(--ink-soft); margin: 0; }
+.reveal .winner-votes { font-size: 3vh; color: var(--ink-faint); margin: 1vh 0 0; }
+.reveal .tie + .tie { margin-top: 4vh; }
+.reveal .intro { font-size: 10vh; }
+.reveal .sub { font-size: 3vh; color: var(--ink-soft); margin-top: 2vh; }
+
+.reveal .appear { animation: rise 0.9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4vh) scale(0.96); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.podium { list-style: none; margin: 4vh 0 0; padding: 0; display: grid; gap: 2.4vh; text-align: left; }
+.podium li { display: grid; grid-template-columns: 8vh 1fr auto; align-items: baseline; gap: 2vw; }
+.podium .rank { font-family: var(--font-display); font-size: 6vh; color: var(--sodium); }
+.podium .t { font-family: var(--font-display); font-size: 5vh; line-height: 1.2; }
+.podium .a { display: block; font-size: 2.4vh; color: var(--ink-soft); }
+.podium .v { font-size: 3vh; color: var(--ink-soft); }
+
+/* ---------- 開始畫面 ---------- */
+.start {
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10vw;
+  background: var(--sky);
+}
+body[data-mode='start'] .start { display: flex; }
+.start h1 { font-size: 6vh; }
+.start p { font-size: 2.4vh; color: var(--ink-soft); max-width: 40em; }
+.start .btn { align-self: flex-start; margin-top: 2vh; }
+.keys { display: grid; gap: 0.6vh; margin-top: 5vh; color: var(--ink-faint); font-size: 2vh; }
+.keys div { display: flex; gap: 1.5vw; }
+.keys dt { min-width: 9em; color: var(--ink-soft); }
+.keys dd { margin: 0; }
+
+.status-chip {
+  position: fixed;
+  top: 2vh; right: 2vw;
+  margin: 0;
+  z-index: 8;
+  padding: 0.6vh 1.2vw;
+  border-radius: 999px;
+  background: rgb(15 13 46 / 0.85);
+  font-size: 1.8vh;
+  color: var(--ink-soft);
+}
+.status-chip:empty { display: none; }
+
+/* 擋住滑鼠，避免點進作品後鍵盤失效 */
+.frame-shield { position: absolute; inset: 0; }
+.empty-stage {
+  position: absolute; inset: 0;
+  background: radial-gradient(80% 70% at 50% 100%, #2b2470 0%, var(--sky) 70%);
+}

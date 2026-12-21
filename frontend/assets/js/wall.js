@@ -1,0 +1,77 @@
+import { apiGet } from './api.js';
+import { h, categoryOf } from './ui.js';
+import { getLocalVotes } from './voter.js';
+
+const list = document.getElementById('works');
+const loading = document.getElementById('loading');
+const filters = document.getElementById('filters');
+
+let works = [];
+let state = null;
+
+function votingText(s) {
+  if (s.reveal_triggered) return ['結果已揭曉', 'is-off'];
+  if (s.voting_open) return ['投票進行中', 'is-live'];
+  return ['投票 20:00 開放', ''];
+}
+
+function renderStatus() {
+  if (!state) return;
+  const pill = document.getElementById('voting-pill');
+  const [text, cls] = votingText(state);
+  pill.textContent = text;
+  pill.className = `pill ${cls}`;
+  const mine = getLocalVotes();
+  const remaining = mine ? mine.remaining : state.votes_per_voter;
+  document.getElementById('my-votes').textContent = state.voting_open ? `你還有 ${remaining} 票` : '';
+  document.getElementById('submit-link').hidden = !state.submission_open;
+}
+
+function renderWorks() {
+  const filter = filters.querySelector('input:checked').value;
+  const voted = new Set(getLocalVotes()?.voted || []);
+  const shown = works.filter((w) => !filter || w.category === filter);
+  document.getElementById('count').textContent = `共 ${works.length} 件作品`;
+
+  if (!works.length) {
+    list.replaceChildren(h('li', { class: 'empty' },
+      '還沒有作品。第一個投稿的人會出現在這裡，',
+      h('a', { href: 'submit.html' }, '來投稿吧'), '。'));
+    return;
+  }
+  if (!shown.length) {
+    list.replaceChildren(h('li', { class: 'empty' }, '這個類型還沒有作品。'));
+    return;
+  }
+  list.replaceChildren(...shown.map((w) => {
+    const cat = categoryOf(w.category);
+    let badge = null;
+    if (voted.has(w.work_id)) badge = h('span', { class: 'work-badge is-voted' }, '已投');
+    else if (w.demo_table) badge = h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
+    else if (w.is_sample) badge = h('span', { class: 'work-badge' }, '範例');
+    return h('li', { class: 'work-row' },
+      h('a', { href: `work.html?id=${encodeURIComponent(w.work_id)}` },
+        h('span', { class: 'spark', style: `--spark: ${cat.color}`, 'aria-hidden': 'true' }),
+        h('span', { class: 'work-title' }, w.title),
+        badge || h('span'),
+        h('span', { class: 'work-meta' }, `${w.author_name}・${cat.label}`)));
+  }));
+}
+
+async function refresh() {
+  try {
+    const [nextWorks, nextState] = await Promise.all([apiGet('works'), apiGet('state')]);
+    works = nextWorks;
+    state = nextState;
+    loading.hidden = true;
+    renderStatus();
+    renderWorks();
+  } catch (err) {
+    loading.textContent = `${err.message}（會自動重試）`;
+  }
+}
+
+filters.addEventListener('change', renderWorks);
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

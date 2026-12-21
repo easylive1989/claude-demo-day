@@ -1,0 +1,302 @@
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGasEnv } from './gas-env.mjs';
+
+const PW = 'secret123';
+const BEFORE_DEADLINE = '2026-12-30T11:00:00Z'; // 19:00 台北
+const AFTER_DEADLINE = '2026-12-30T12:00:01Z'; // 20:00:01 台北
+
+function makeEnv() {
+  const env = createGasEnv({ properties: { ADMIN_PASSWORD: PW } });
+  env.context.setup();
+  env.setNow(BEFORE_DEADLINE);
+  return env;
+}
+
+const admin = (env, op, extra = {}) => env.post({ action: 'admin', password: PW, op, ...extra });
+
+function importLuma(env, emails) {
+  return admin(env, 'importLuma', { entries: emails.map((email) => ({ email })) });
+}
+
+function submit(env, overrides = {}) {
+  return env.post({
+    action: 'submit',
+    title: '我的煙火',
+    name: 'Paul',
+    email: 'a@example.com',
+    link_url: 'https://example.com/fw',
+    category: 'fireworks',
+    ...overrides,
+  });
+}
+
+const voter = (n) => `voter-0000-${String(n).padStart(4, '0')}`;
+
+describe('setup', () => {
+  test('建立所有工作表與預設設定', () => {
+    const env = makeEnv();
+    for (const name of ['Submitters', 'Works', 'Votes', 'Config', 'LumaList']) {
+      assert.ok(env.sheets[name], `缺少工作表 ${name}`);
+    }
+    const state = env.get({ action: 'state' });
+    assert.equal(state.ok, true);
+    assert.equal(state.data.votes_per_voter, 5);
+    assert.equal(state.data.voting_open, false);
+    assert.equal(state.data.submission_open, true);
+    assert.equal(state.data.results, null);
+  });
+
+  test('沒有密碼時 setup 會自動產生', () => {
+    const env = createGasEnv();
+    env.context.setup();
+    assert.match(env.state.properties.ADMIN_PASSWORD, /^[0-9a-f-]{8}$/);
+  });
+});
+
+describe('投稿', () => {
+  let env;
+  beforeEach(() => {
+    env = makeEnv();
+    importLuma(env, ['a@example.com', 'b@example.com']);
+  });
+
+  test('已報名者可投稿，作品立即出現在作品牆', () => {
+    const res = submit(env);
+    assert.equal(res.ok, true, res.message);
+    assert.match(res.data.work_id, /^w_/);
+    const works = env.get({ action: 'works' }).data;
+    assert.equal(works.length, 1);
+    assert.equal(works[0].title, '我的煙火');
+    assert.equal(works[0].bonus, true);
+    assert.equal(works[0].email, undefined, '公開資料不可含 Email');
+  });
+
+  test('Email 大小寫不同仍視為同一人', () => {
+    assert.equal(submit(env, { email: 'A@Example.com' }).ok, true);
+  });
+
+  test('未報名者被拒絕', () => {
+    const res = submit(env, { email: 'nobody@example.com' });
+    assert.equal(res.error, 'NOT_REGISTERED');
+  });
+
+  test('關閉 Luma 檢查後任何人都可投稿', () => {
+    admin(env, 'setConfig', { patch: { luma_check: false } });
+    assert.equal(submit(env, { email: 'nobody@example.com' }).ok, true);
+  });
+
+  test('每人最多 2 件', () => {
+    assert.equal(submit(env).ok, true);
+    assert.equal(submit(env, { title: '第二件' }).ok, true);
+    const res = submit(env, { title: '第三件' });
+    assert.equal(res.error, 'LIMIT_REACHED');
+    assert.equal(submit(env, { email: 'b@example.com' }).ok, true);
+  });
+
+  test('必填與格式驗證', () => {
+    assert.equal(submit(env, { title: '  ' }).error, 'VALIDATION');
+    assert.equal(submit(env, { name: '' }).error, 'VALIDATION');
+    assert.equal(submit(env, { email: 'not-an-email' }).error, 'VALIDATION');
+    assert.equal(submit(env, { link_url: 'javascript:alert(1)' }).error, 'VALIDATION');
+    assert.equal(submit(env, { link_url: 'example.com' }).error, 'VALIDATION');
+    assert.equal(submit(env, { title: 'x'.repeat(61) }).error, 'VALIDATION');
+  });
+
+  test('截止時間過後不能投稿', () => {
+    env.setNow(AFTER_DEADLINE);
+    assert.equal(submit(env).error, 'SUBMISSION_CLOSED');
+    assert.equal(env.get({ action: 'state' }).data.submission_open, false);
+  });
+
+  test('後台可手動關閉投稿', () => {
+    admin(env, 'setConfig', { patch: { submission_open: false } });
+    assert.equal(submit(env).error, 'SUBMISSION_CLOSED');
+  });
+
+  test('以 = 開頭的內容不會變成試算表公式', () => {
+    submit(env, { title: '=HYPERLINK("x")' });
+    const row = env.sheets.Works.rows[1];
+    assert.equal(row[2], '=HYPERLINK("x")');
+    assert.equal(env.get({ action: 'works' }).data[0].title, '=HYPERLINK("x")');
+  });
+
+  test('寫入時有取鎖', () => {
+    const before = env.counters.lockAcquired;
+    submit(env);
+    assert.ok(env.counters.lockAcquired > before);
+  });
+});
+
+describe('投票', () => {
+  let env;
+  let workIds;
+  beforeEach(() => {
+    env = makeEnv();
+    admin(env, 'setConfig', { patch: { luma_check: false } });
+    workIds = [];
+    for (let i = 0; i < 7; i++) {
+      workIds.push(submit(env, { email: `u${i}@example.com`, title: `作品${i}`, category: 'game' }).data.work_id);
+    }
+  });
+
+  const vote = (workId, v = voter(1)) => env.post({ action: 'vote', work_id: workId, voter_id: v });
+
+  test('投票未開放時拒絕', () => {
+    assert.equal(vote(workIds[0]).error, 'VOTING_CLOSED');
+  });
+
+  test('開放後可投票並回傳剩餘票數', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    const res = vote(workIds[0]);
+    assert.equal(res.ok, true, res.message);
+    assert.equal(res.data.remaining, 4);
+    assert.deepEqual(res.data.voted, [workIds[0]]);
+    const mine = env.get({ action: 'myvotes', voter_id: voter(1) }).data;
+    assert.deepEqual(mine, { voted: [workIds[0]], remaining: 4 });
+  });
+
+  test('不可重複投同一作品', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    vote(workIds[0]);
+    assert.equal(vote(workIds[0]).error, 'ALREADY_VOTED');
+  });
+
+  test('允許重複時可以重複投', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true, allow_repeat: true } });
+    vote(workIds[0]);
+    assert.equal(vote(workIds[0]).ok, true);
+  });
+
+  test('每人上限 5 票', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    for (let i = 0; i < 5; i++) assert.equal(vote(workIds[i]).ok, true);
+    assert.equal(vote(workIds[5]).error, 'NO_VOTES_LEFT');
+    assert.equal(vote(workIds[5], voter(2)).ok, true, '別的裝置不受影響');
+  });
+
+  test('調整每人票數會即時生效', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true, votes_per_voter: '2' } });
+    vote(workIds[0]);
+    vote(workIds[1]);
+    assert.equal(vote(workIds[2]).error, 'NO_VOTES_LEFT');
+  });
+
+  test('下架作品與範例作品不能投', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    admin(env, 'updateWork', { work_id: workIds[0], patch: { status: 'hidden' } });
+    assert.equal(vote(workIds[0]).error, 'NOT_FOUND');
+    const sample = admin(env, 'addWork', {
+      title: '範例煙火', author_name: '主辦方', link_url: 'https://example.com/sample', is_sample: true,
+    }).data.work_id;
+    assert.equal(vote(sample).error, 'VALIDATION');
+  });
+
+  test('無效的裝置識別', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    assert.equal(vote(workIds[0], 'x').error, 'VALIDATION');
+    assert.equal(vote(workIds[0], 'abc def ghi').error, 'VALIDATION');
+  });
+
+  test('揭曉前不公開票數，揭曉後關閉投票並公布排名', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    // 作品2: 3 票, 作品0: 2 票, 作品1: 2 票, 作品3: 1 票
+    vote(workIds[2], voter(1)); vote(workIds[2], voter(2)); vote(workIds[2], voter(3));
+    vote(workIds[0], voter(1)); vote(workIds[0], voter(2));
+    vote(workIds[1], voter(3)); vote(workIds[1], voter(4));
+    vote(workIds[3], voter(4));
+    assert.equal(env.get({ action: 'state' }).data.results, null);
+    assert.equal(env.get({ action: 'works' }).data[0].votes, undefined);
+
+    admin(env, 'reveal');
+    const state = env.get({ action: 'state' }).data;
+    assert.equal(state.voting_open, false);
+    assert.equal(state.reveal_triggered, true);
+    const top = state.results.slice(0, 4).map((r) => [r.title, r.votes, r.rank]);
+    assert.deepEqual(top, [
+      ['作品2', 3, 1],
+      ['作品0', 2, 2],
+      ['作品1', 2, 2],
+      ['作品3', 1, 4],
+    ]);
+    assert.equal(vote(workIds[4]).error, 'VOTING_CLOSED');
+  });
+
+  test('煙火主題加分會影響排名', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true, bonus_votes: 2 } });
+    const fw = submit(env, { email: 'fw@example.com', category: 'fireworks', title: '煙火' }).data.work_id;
+    vote(workIds[0], voter(1)); vote(workIds[0], voter(2));
+    vote(fw, voter(3));
+    admin(env, 'reveal');
+    const results = env.get({ action: 'state' }).data.results;
+    assert.equal(results[0].title, '煙火');
+    assert.equal(results[0].score, 3);
+  });
+});
+
+describe('管理後台', () => {
+  let env;
+  beforeEach(() => { env = makeEnv(); });
+
+  test('密碼錯誤被拒絕', () => {
+    const res = env.post({ action: 'admin', password: 'wrong', op: 'overview' });
+    assert.equal(res.error, 'UNAUTHORIZED');
+  });
+
+  test('總覽含 Email、票數與統計', () => {
+    importLuma(env, ['a@example.com']);
+    submit(env);
+    const data = admin(env, 'overview').data;
+    assert.equal(data.works.length, 1);
+    assert.equal(data.works[0].email, 'a@example.com');
+    assert.equal(data.works[0].votes, 0);
+    assert.equal(data.stats.luma, 1);
+    assert.equal(data.config.votes_per_voter, 5);
+  });
+
+  test('匯入 Luma 名單會去重並取代舊名單', () => {
+    importLuma(env, ['X@a.com', 'x@a.com', 'bad', 'y@a.com']);
+    assert.equal(admin(env, 'overview').data.stats.luma, 2);
+    importLuma(env, ['z@a.com']);
+    assert.equal(admin(env, 'overview').data.stats.luma, 1);
+  });
+
+  test('修改作品桌號與狀態', () => {
+    admin(env, 'setConfig', { patch: { luma_check: false } });
+    const id = submit(env).data.work_id;
+    admin(env, 'updateWork', { work_id: id, patch: { demo_table: '3' } });
+    assert.equal(env.get({ action: 'work', id }).data.demo_table, '3');
+    admin(env, 'updateWork', { work_id: id, patch: { status: 'hidden' } });
+    assert.equal(env.get({ action: 'work', id }).error, 'NOT_FOUND');
+    assert.equal(admin(env, 'updateWork', { work_id: id, patch: { status: 'weird' } }).error, 'VALIDATION');
+  });
+
+  test('未知設定與非數字被拒絕', () => {
+    assert.equal(admin(env, 'setConfig', { patch: { foo: 1 } }).error, 'VALIDATION');
+    assert.equal(admin(env, 'setConfig', { patch: { votes_per_voter: 'abc' } }).error, 'VALIDATION');
+  });
+
+  test('可以取消揭曉', () => {
+    admin(env, 'reveal');
+    admin(env, 'resetReveal');
+    assert.equal(env.get({ action: 'state' }).data.reveal_triggered, false);
+  });
+
+  test('設定存進試算表，清掉快取後仍正確', () => {
+    admin(env, 'setConfig', { patch: { votes_per_voter: 3, allow_repeat: true } });
+    env.clearCache();
+    const state = env.get({ action: 'state' }).data;
+    assert.equal(state.votes_per_voter, 3);
+    assert.equal(state.allow_repeat, true);
+  });
+});
+
+describe('路由', () => {
+  test('壞掉的 JSON 與未知 action', () => {
+    const env = makeEnv();
+    assert.equal(env.postRaw('{nope').error, 'BAD_JSON');
+    assert.equal(env.get({ action: 'nope' }).error, 'VALIDATION');
+    assert.equal(env.post({ action: 'nope' }).error, 'VALIDATION');
+    assert.equal(env.get({ action: 'ping' }).data.pong, true);
+  });
+});

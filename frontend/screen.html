@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>主螢幕｜年終 Demo Day</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/screen.css">
+  <script src="assets/vendor/qrcode.js"></script>
+  <script type="module" src="assets/js/screen.js"></script>
+</head>
+<body class="screen" data-mode="start">
+  <!-- 作品輪播 -->
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="frame-holder" id="frame-holder"></div>
+    <footer class="lower-third">
+      <div class="now-playing">
+        <p class="np-category" id="np-category"><span class="spark" aria-hidden="true"></span><span id="np-category-label"></span><span id="np-table"></span></p>
+        <h1 id="np-title"></h1>
+        <p class="np-author" id="np-author"></p>
+        <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+        <p class="np-count" id="np-count"></p>
+      </div>
+      <div class="scan">
+        <div class="qr" id="qr"></div>
+        <p>掃描試玩、投票</p>
+      </div>
+    </footer>
+  </section>
+
+  <!-- 煙火（穿插時段與揭曉共用） -->
+  <canvas class="fireworks" id="fireworks"></canvas>
+
+  <section class="interlude" id="interlude">
+    <h1>拍手放煙火</h1>
+    <p id="interlude-hint">掌聲越大，煙火越多</p>
+    <div class="meter" aria-hidden="true"><span id="meter-bar"></span></div>
+  </section>
+
+  <section class="reveal" id="reveal">
+    <div class="reveal-inner" id="reveal-inner"></div>
+  </section>
+
+  <div class="start" id="start">
+    <h1>年終 Demo Day 主螢幕</h1>
+    <p>點一下開始。瀏覽器會詢問麥克風權限，請按允許，拍手煙火才會動。</p>
+    <button class="btn" type="button" id="start-btn">開始輪播</button>
+    <dl class="keys">
+      <div><dt>空白鍵、→</dt><dd>下一件（揭曉時：下一名）</dd></div>
+      <div><dt>←</dt><dd>上一件</dd></div>
+      <div><dt>P</dt><dd>暫停或繼續輪播</dd></div>
+      <div><dt>K</dt><dd>立刻進入拍手煙火</dd></div>
+      <div><dt>F</dt><dd>全螢幕</dd></div>
+    </dl>
+  </div>
+
+  <p class="status-chip" id="status-chip"></p>
+</body>
+</html>

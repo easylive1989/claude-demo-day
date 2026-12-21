@@ -1,0 +1,77 @@
+# Claude Community Taiwan 年終 Demo Day 網站
+
+12/30 Taipei Claude Meetup 年終聚會用的投稿、作品牆、人氣投票與主螢幕輪播系統。
+
+## 架構
+
+```
+靜態前端 (frontend/)  ──fetch JSON──▶  Google Apps Script Web App (backend/src/)  ──▶  Google Sheet
+```
+
+| 頁面 | 用途 |
+|---|---|
+| `index.html` | 作品牆（首頁），手機為作品列表 |
+| `submit.html` | 投稿頁，只收作品連結，檢查 Luma 報名名單，每人最多 2 件 |
+| `work.html?id=` | 作品詳情、iframe 試玩、投票（每台裝置 5 票） |
+| `screen.html` | 主螢幕：輪播作品、拍手煙火、頒獎揭曉 |
+| `admin.html` | 管理後台：開關投稿／投票、揭曉、上下架、Demo 桌、規則、Luma 名單 |
+
+試算表工作表：`Submitters`、`Works`、`Votes`、`Config`、`LumaList`。
+
+API（`?action=` 或 POST body 的 `action`）：
+
+- GET `works`、`work&id=`、`state`、`myvotes&voter_id=`
+- POST `submit`、`vote`、`admin`（`op`: overview / updateWork / addWork / setConfig / reveal / resetReveal / importLuma）
+
+POST 一律用 `Content-Type: text/plain` 送 JSON，避開 Apps Script 不支援的 CORS preflight。
+
+## 本機開發
+
+```bash
+npm test          # 後端單元測試（在 Node 模擬 Apps Script）
+npm run dev       # http://localhost:8787 ，後台密碼 admin
+./dev/seed.sh     # 塞幾件測試作品
+```
+
+本機資料存在 `dev/data.json`，刪掉就重來。
+
+## 部署
+
+### 後端（Apps Script）
+
+1. `npx @google/clasp login`
+2. 到 https://script.google.com/home/usersettings 開啟 Google Apps Script API
+3. `npx @google/clasp create --type sheets --title "Demo Day 投稿資料" --rootDir backend/src`
+4. `npx @google/clasp push -f`
+5. 在 Apps Script 編輯器執行 `setup`，授權後到執行紀錄看 `ADMIN_PASSWORD`
+6. `npx @google/clasp deploy -d "v1"`，取得 Web App 網址（`https://script.google.com/macros/s/…/exec`）
+7. 之後更新程式：`clasp push -f && clasp deploy -i <deploymentId>`（沿用同一個網址）
+
+### 前端
+
+把 Web App 網址填進 `frontend/assets/js/config.js` 的 `PROD_API_URL`，再把 `frontend/` 放到任何靜態主機（GitHub Pages 等）。必須是 HTTPS，主螢幕才能用麥克風。
+
+## 活動當天操作
+
+### 主螢幕電腦
+
+1. 用 Chrome 開 `screen.html`，按「開始輪播」，允許麥克風。
+2. 按 `F` 全螢幕。其他按鍵：空白鍵／→ 下一件、← 上一件、`P` 暫停、`K` 立刻拍手煙火。
+3. 網址參數：`?d=15`（每件秒數）、`?fw=25`（拍手煙火秒數）。
+4. 斷線時會用最後一次的作品清單繼續輪播。
+
+### 後台時間表
+
+| 時間 | 後台操作 |
+|---|---|
+| 活動前 | 「Luma 報名名單」貼上 Luma 匯出的 CSV；「工作人員新增作品」放範例煙火 |
+| 現場 | 依 Demo 桌填桌號；有問題的作品改成「下架」 |
+| 20:00 | 投稿會在截止時間自動關閉；按「開放投票」 |
+| 20:25 | 按「關閉投票」 |
+| 20:35 | 按「揭曉結果」，主螢幕約 4 秒內切到揭曉畫面，由主螢幕電腦按空白鍵逐一公布第三、二、一名 |
+
+## 已知限制
+
+- 免登入投票以裝置識別（localStorage）防重複，換瀏覽器或無痕視窗可以多投。
+- 有些網站禁止被 iframe 嵌入，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
+- 揭曉動畫是新寫的版本，沒有沿用 Build Day 的程式。

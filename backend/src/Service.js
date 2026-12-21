@@ -1,0 +1,425 @@
+/**
+ * 業務邏輯：投稿、投票、狀態、管理後台。
+ */
+
+class AppError_ extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function now_() {
+  return new Date();
+}
+
+function newId_(prefix) {
+  return prefix + '_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) {
+    throw new AppError_('BUSY', '系統忙碌中，請稍後再試一次');
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- 設定 ----------
+
+function readConfig_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(CACHE_KEYS.config);
+  if (cached) return JSON.parse(cached);
+
+  const stored = {};
+  openTable_(SHEETS.CONFIG).all().forEach((r) => { stored[r.key] = r.value; });
+  const config = {};
+  Object.keys(DEFAULT_CONFIG).forEach((key) => {
+    config[key] = key in stored && stored[key] !== ''
+      ? coerceConfig_(key, stored[key])
+      : DEFAULT_CONFIG[key];
+  });
+  cache.put(CACHE_KEYS.config, JSON.stringify(config), 60);
+  return config;
+}
+
+function coerceConfig_(key, value) {
+  const def = DEFAULT_CONFIG[key];
+  if (typeof def === 'boolean') return toBool_(value);
+  if (typeof def === 'number') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) throw new AppError_('VALIDATION', key + ' 必須是數字');
+    return n;
+  }
+  return String(value);
+}
+
+function writeConfig_(patch) {
+  const table = openTable_(SHEETS.CONFIG);
+  const rows = table.all();
+  Object.keys(patch).forEach((key) => {
+    if (!(key in DEFAULT_CONFIG)) throw new AppError_('VALIDATION', '未知的設定：' + key);
+    const value = coerceConfig_(key, patch[key]);
+    const row = rows.find((r) => r.key === key);
+    if (row) table.update(row._row, { value: value });
+    else table.append({ key: key, value: value });
+  });
+  CacheService.getScriptCache().remove(CACHE_KEYS.config);
+}
+
+function isSubmissionOpen_(config) {
+  if (!config.submission_open) return false;
+  if (config.submission_deadline) {
+    const deadline = new Date(config.submission_deadline);
+    if (!isNaN(deadline.getTime()) && now_() >= deadline) return false;
+  }
+  return true;
+}
+
+// ---------- 作品 ----------
+
+function readWorks_() {
+  return openTable_(SHEETS.WORKS).all().map((w) => Object.assign(w, {
+    is_sample: toBool_(w.is_sample),
+    bonus: toBool_(w.bonus),
+    demo_table: String(w.demo_table || ''),
+  }));
+}
+
+function publicWork_(w) {
+  return {
+    work_id: w.work_id,
+    title: w.title,
+    author_name: w.author_name,
+    category: w.category,
+    link_url: w.link_url,
+    demo_table: w.demo_table,
+    is_sample: w.is_sample,
+    bonus: w.bonus,
+    submitted_at: w.submitted_at,
+  };
+}
+
+function listPublicWorks_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(CACHE_KEYS.works);
+  if (cached) return JSON.parse(cached);
+  const works = readWorks_()
+    .filter((w) => w.status === 'published')
+    .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)))
+    .map(publicWork_);
+  cache.put(CACHE_KEYS.works, JSON.stringify(works), 30);
+  return works;
+}
+
+function invalidateWorks_() {
+  CacheService.getScriptCache().remove(CACHE_KEYS.works);
+}
+
+function getPublicWork_(workId) {
+  const work = listPublicWorks_().find((w) => w.work_id === workId);
+  if (!work) throw new AppError_('NOT_FOUND', '找不到這件作品');
+  return work;
+}
+
+// ---------- 驗證 ----------
+
+function requireText_(value, label, max) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) throw new AppError_('VALIDATION', '請填寫' + label);
+  if (text.length > max) throw new AppError_('VALIDATION', label + '最多 ' + max + ' 個字');
+  return text;
+}
+
+function requireUrl_(value) {
+  const url = requireText_(value, '作品連結', LIMITS.url);
+  if (!/^https?:\/\/[^\s/?#]+\.[^\s/?#]+[^\s]*$/i.test(url)) {
+    throw new AppError_('VALIDATION', '作品連結格式不正確，請貼上 http(s):// 開頭的網址');
+  }
+  return url;
+}
+
+function requireEmail_(value) {
+  const email = requireText_(value, 'Email', LIMITS.email).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError_('VALIDATION', 'Email 格式不正確');
+  }
+  return email;
+}
+
+function optionalCategory_(value) {
+  const c = String(value || 'other');
+  return WORK_CATEGORY.indexOf(c) >= 0 ? c : 'other';
+}
+
+// ---------- 投稿 ----------
+
+function submitWork_(body) {
+  const title = requireText_(body.title, '作品名稱', LIMITS.title);
+  const name = requireText_(body.name, '姓名／暱稱', LIMITS.name);
+  const email = requireEmail_(body.email);
+  const linkUrl = requireUrl_(body.link_url);
+  const category = optionalCategory_(body.category);
+
+  const config = readConfig_();
+  if (!isSubmissionOpen_(config)) {
+    throw new AppError_('SUBMISSION_CLOSED', '投稿已截止');
+  }
+
+  return withLock_(() => {
+    if (config.luma_check) {
+      const registered = openTable_(SHEETS.LUMA).all()
+        .some((r) => String(r.email).trim().toLowerCase() === email);
+      if (!registered) {
+        throw new AppError_('NOT_REGISTERED', '這個 Email 不在 Luma 報名名單中，僅限已報名者投稿');
+      }
+    }
+
+    const submitters = openTable_(SHEETS.SUBMITTERS);
+    let submitter = submitters.all().find((s) => String(s.email).toLowerCase() === email);
+    if (!submitter) {
+      submitter = { submitter_id: newId_('s'), name: name, email: email, created_at: now_().toISOString() };
+      submitters.append(submitter);
+    }
+
+    const works = openTable_(SHEETS.WORKS);
+    const count = works.all().filter((w) => w.submitter_id === submitter.submitter_id).length;
+    if (count >= config.max_works_per_submitter) {
+      throw new AppError_('LIMIT_REACHED', '每人最多投稿 ' + config.max_works_per_submitter + ' 件作品，你已達上限');
+    }
+
+    const work = {
+      work_id: newId_('w'),
+      submitter_id: submitter.submitter_id,
+      title: title,
+      author_name: name,
+      category: category,
+      link_url: linkUrl,
+      status: 'published',
+      demo_table: '',
+      is_sample: false,
+      bonus: category === 'fireworks',
+      submitted_at: now_().toISOString(),
+    };
+    works.append(work);
+    invalidateWorks_();
+    return { work_id: work.work_id, title: work.title, link_url: work.link_url };
+  });
+}
+
+// ---------- 投票 ----------
+
+function requireVoterId_(value) {
+  const id = String(value || '');
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) throw new AppError_('VALIDATION', '裝置識別無效，請重新整理頁面');
+  return id;
+}
+
+function votesOf_(voterId, votes) {
+  return votes.filter((v) => v.voter_id === voterId).map((v) => v.work_id);
+}
+
+function getMyVotes_(voterIdRaw) {
+  const voterId = requireVoterId_(voterIdRaw);
+  const config = readConfig_();
+  const voted = votesOf_(voterId, openTable_(SHEETS.VOTES).all());
+  return { voted: voted, remaining: Math.max(0, config.votes_per_voter - voted.length) };
+}
+
+function castVote_(body) {
+  const voterId = requireVoterId_(body.voter_id);
+  const workId = String(body.work_id || '');
+  const config = readConfig_();
+  if (!config.voting_open) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
+
+  const work = getPublicWork_(workId);
+  if (work.is_sample) throw new AppError_('VALIDATION', '範例作品不參加投票');
+
+  return withLock_(() => {
+    const table = openTable_(SHEETS.VOTES);
+    const voted = votesOf_(voterId, table.all());
+    if (voted.length >= config.votes_per_voter) {
+      throw new AppError_('NO_VOTES_LEFT', '你的 ' + config.votes_per_voter + ' 票都投完了');
+    }
+    if (!config.allow_repeat && voted.indexOf(workId) >= 0) {
+      throw new AppError_('ALREADY_VOTED', '你已經投過這件作品了');
+    }
+    table.append({ vote_id: newId_('v'), work_id: workId, voter_id: voterId, voted_at: now_().toISOString() });
+    voted.push(workId);
+    return { voted: voted, remaining: config.votes_per_voter - voted.length };
+  });
+}
+
+// ---------- 排名與狀態 ----------
+
+function computeRanking_(config) {
+  const counts = {};
+  openTable_(SHEETS.VOTES).all().forEach((v) => {
+    counts[v.work_id] = (counts[v.work_id] || 0) + 1;
+  });
+  const rows = readWorks_()
+    .filter((w) => w.status === 'published' && !w.is_sample)
+    .map((w) => {
+      const votes = counts[w.work_id] || 0;
+      return Object.assign(publicWork_(w), {
+        votes: votes,
+        score: votes + (w.bonus ? config.bonus_votes : 0),
+      });
+    })
+    .sort((a, b) => b.score - a.score || b.votes - a.votes ||
+      String(a.submitted_at).localeCompare(String(b.submitted_at)));
+  let rank = 0;
+  let prevScore = null;
+  rows.forEach((r, i) => {
+    if (r.score !== prevScore) { rank = i + 1; prevScore = r.score; }
+    r.rank = rank;
+  });
+  return rows;
+}
+
+function getPublicState_() {
+  const config = readConfig_();
+  return {
+    submission_open: isSubmissionOpen_(config),
+    submission_deadline: config.submission_deadline,
+    voting_open: config.voting_open,
+    reveal_triggered: config.reveal_triggered,
+    votes_per_voter: config.votes_per_voter,
+    allow_repeat: config.allow_repeat,
+    server_time: now_().toISOString(),
+    results: config.reveal_triggered ? computeRanking_(config).slice(0, 10) : null,
+  };
+}
+
+// ---------- 管理後台 ----------
+
+function checkAdmin_(password) {
+  const expected = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+  if (!expected) throw new AppError_('UNAUTHORIZED', '尚未設定後台密碼（請先執行 setup）');
+  if (String(password || '') !== expected) throw new AppError_('UNAUTHORIZED', '密碼錯誤');
+}
+
+function adminOverview_() {
+  const config = readConfig_();
+  const submitters = {};
+  openTable_(SHEETS.SUBMITTERS).all().forEach((s) => { submitters[s.submitter_id] = s; });
+  const ranking = {};
+  computeRanking_(config).forEach((r) => { ranking[r.work_id] = r; });
+  const votes = openTable_(SHEETS.VOTES).all();
+  const counts = {};
+  votes.forEach((v) => { counts[v.work_id] = (counts[v.work_id] || 0) + 1; });
+
+  const works = readWorks_().map((w) => Object.assign(publicWork_(w), {
+    status: w.status,
+    email: (submitters[w.submitter_id] || {}).email || '',
+    votes: counts[w.work_id] || 0,
+    rank: ranking[w.work_id] ? ranking[w.work_id].rank : null,
+  }));
+  const voters = {};
+  votes.forEach((v) => { voters[v.voter_id] = true; });
+
+  return {
+    config: config,
+    submission_open_effective: isSubmissionOpen_(config),
+    works: works,
+    stats: {
+      works: works.length,
+      published: works.filter((w) => w.status === 'published').length,
+      votes: votes.length,
+      voters: Object.keys(voters).length,
+      luma: openTable_(SHEETS.LUMA).all().length,
+    },
+    server_time: now_().toISOString(),
+  };
+}
+
+function adminUpdateWork_(body) {
+  const patch = body.patch || {};
+  const clean = {};
+  if ('status' in patch) {
+    if (WORK_STATUS.indexOf(patch.status) < 0) throw new AppError_('VALIDATION', '狀態無效');
+    clean.status = patch.status;
+  }
+  if ('demo_table' in patch) {
+    const t = String(patch.demo_table || '').trim();
+    if (t.length > LIMITS.demo_table) throw new AppError_('VALIDATION', 'Demo 桌號太長');
+    clean.demo_table = t;
+  }
+  if ('title' in patch) clean.title = requireText_(patch.title, '作品名稱', LIMITS.title);
+  if ('author_name' in patch) clean.author_name = requireText_(patch.author_name, '姓名／暱稱', LIMITS.name);
+  if ('link_url' in patch) clean.link_url = requireUrl_(patch.link_url);
+  if ('category' in patch) clean.category = optionalCategory_(patch.category);
+  if ('is_sample' in patch) clean.is_sample = toBool_(patch.is_sample);
+  if ('bonus' in patch) clean.bonus = toBool_(patch.bonus);
+
+  return withLock_(() => {
+    const table = openTable_(SHEETS.WORKS);
+    const row = table.all().find((w) => w.work_id === body.work_id);
+    if (!row) throw new AppError_('NOT_FOUND', '找不到這件作品');
+    table.update(row._row, clean);
+    invalidateWorks_();
+    return { work_id: body.work_id };
+  });
+}
+
+/** 工作人員直接新增作品（例如範例煙火），不檢查報名與件數。 */
+function adminAddWork_(body) {
+  const work = {
+    work_id: newId_('w'),
+    submitter_id: 'staff',
+    title: requireText_(body.title, '作品名稱', LIMITS.title),
+    author_name: requireText_(body.author_name, '姓名／暱稱', LIMITS.name),
+    category: optionalCategory_(body.category),
+    link_url: requireUrl_(body.link_url),
+    status: 'published',
+    demo_table: String(body.demo_table || '').trim().slice(0, LIMITS.demo_table),
+    is_sample: toBool_(body.is_sample),
+    bonus: false,
+    submitted_at: now_().toISOString(),
+  };
+  return withLock_(() => {
+    openTable_(SHEETS.WORKS).append(work);
+    invalidateWorks_();
+    return { work_id: work.work_id };
+  });
+}
+
+function adminImportLuma_(body) {
+  const seen = {};
+  const rows = [];
+  (body.entries || []).forEach((e) => {
+    const email = String(e.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen[email]) return;
+    seen[email] = true;
+    rows.push({ email: email, name: String(e.name || '').trim().slice(0, 60) });
+  });
+  return withLock_(() => {
+    openTable_(SHEETS.LUMA).replaceAll(rows);
+    return { count: rows.length };
+  });
+}
+
+function adminAction_(body) {
+  checkAdmin_(body.password);
+  switch (body.op) {
+    case 'overview': return adminOverview_();
+    case 'updateWork': return adminUpdateWork_(body);
+    case 'addWork': return adminAddWork_(body);
+    case 'setConfig':
+      writeConfig_(body.patch || {});
+      return adminOverview_();
+    case 'reveal':
+      writeConfig_({ voting_open: false, reveal_triggered: true });
+      return adminOverview_();
+    case 'resetReveal':
+      writeConfig_({ reveal_triggered: false });
+      return adminOverview_();
+    case 'importLuma': return adminImportLuma_(body);
+    default: throw new AppError_('VALIDATION', '未知的操作：' + body.op);
+  }
+}

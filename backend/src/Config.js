@@ -1,0 +1,59 @@
+/**
+ * 共用設定：工作表結構與預設活動設定。
+ * Apps Script 的所有 .js 檔案共用同一個全域範圍。
+ */
+
+const SHEETS = {
+  SUBMITTERS: {
+    name: 'Submitters',
+    headers: ['submitter_id', 'name', 'email', 'created_at'],
+  },
+  WORKS: {
+    name: 'Works',
+    headers: [
+      'work_id', 'submitter_id', 'title', 'author_name', 'category', 'link_url',
+      'status', 'demo_table', 'is_sample', 'bonus', 'submitted_at',
+    ],
+  },
+  VOTES: {
+    name: 'Votes',
+    headers: ['vote_id', 'work_id', 'voter_id', 'voted_at'],
+  },
+  CONFIG: {
+    name: 'Config',
+    headers: ['key', 'value'],
+  },
+  LUMA: {
+    name: 'LumaList',
+    headers: ['email', 'name'],
+  },
+};
+
+/** 活動設定的預設值與型別（Config 工作表缺的 key 會用這裡的值）。 */
+const DEFAULT_CONFIG = {
+  votes_per_voter: 5,
+  allow_repeat: false,
+  submission_open: true,
+  submission_deadline: '2026-12-30T20:00:00+08:00',
+  voting_open: false,
+  reveal_triggered: false,
+  luma_check: true,
+  max_works_per_submitter: 2,
+  bonus_votes: 0,
+};
+
+const WORK_STATUS = ['published', 'pending', 'hidden'];
+const WORK_CATEGORY = ['fireworks', 'game', 'other'];
+
+const LIMITS = {
+  title: 60,
+  name: 30,
+  email: 120,
+  url: 500,
+  demo_table: 20,
+};
+
+const CACHE_KEYS = {
+  works: 'works_v1',
+  config: 'config_v1',
+};

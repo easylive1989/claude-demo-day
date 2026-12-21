@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>投稿作品｜Claude Community Taiwan 年終 Demo Day</title>
+  <meta name="theme-color" content="#17143f">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/vendor/qrcode.js"></script>
+  <script type="module" src="assets/js/submit.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">年終 Demo Day<small>Claude Community Taiwan</small></a>
+    <a class="btn is-quiet is-small" href="./">看作品牆</a>
+  </header>
+
+  <main id="main">
+    <section id="form-section">
+      <h1>投稿你的作品</h1>
+      <p class="lede">新年煙火、互動小遊戲，或任何你用 Claude 做的東西都可以。每人最多 2 件，12/30 晚上 8 點截止。</p>
+      <ol class="steps">
+        <li>先把作品部署到網路上（GitHub Pages、Vercel、Claude Artifact 分享連結都行）。</li>
+        <li>貼上作品網址，送出後會馬上出現在作品牆，大家就能試玩和投票。</li>
+      </ol>
+
+      <div id="closed" class="form-error" hidden></div>
+
+      <form id="submit-form" class="form" novalidate>
+        <div class="field">
+          <label for="title">作品名稱</label>
+          <input id="title" name="title" maxlength="60" required autocomplete="off">
+          <p class="error" id="title-error"></p>
+        </div>
+
+        <div class="field">
+          <label for="name">姓名或暱稱</label>
+          <span class="hint" id="name-hint">會顯示在作品牆上</span>
+          <input id="name" name="name" maxlength="30" required autocomplete="nickname" aria-describedby="name-hint">
+          <p class="error" id="name-error"></p>
+        </div>
+
+        <div class="field">
+          <label for="email">報名 Luma 用的 Email</label>
+          <span class="hint" id="email-hint">只用來確認你已報名，不會公開</span>
+          <input id="email" name="email" type="email" inputmode="email" maxlength="120" required autocomplete="email" aria-describedby="email-hint">
+          <p class="error" id="email-error"></p>
+        </div>
+
+        <fieldset class="field" style="border:0;padding:0;margin:0">
+          <legend style="font-weight:600;margin-bottom:0.4rem">作品類型</legend>
+          <div class="choice-row">
+            <label class="choice" style="--spark: var(--strontium)"><input type="radio" name="category" value="fireworks" checked><span class="spark" style="--spark: var(--strontium)"></span>新年煙火</label>
+            <label class="choice" style="--spark: var(--barium)"><input type="radio" name="category" value="game"><span class="spark" style="--spark: var(--barium)"></span>互動小遊戲</label>
+            <label class="choice" style="--spark: var(--copper)"><input type="radio" name="category" value="other"><span class="spark" style="--spark: var(--copper)"></span>其他創意</label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="link_url">作品網址</label>
+          <span class="hint" id="link-hint">https:// 開頭，打開就能直接看到作品</span>
+          <input id="link_url" name="link_url" type="url" inputmode="url" maxlength="500" required placeholder="https://" aria-describedby="link-hint">
+          <p class="error" id="link_url-error"></p>
+        </div>
+
+        <div id="form-error" class="form-error" hidden role="alert"></div>
+
+        <div><button class="btn" type="submit" id="submit-btn">送出作品</button></div>
+      </form>
+    </section>
+
+    <section id="success-section" hidden>
+      <h1>作品已送出</h1>
+      <p class="lede">你的作品已經在作品牆上了。把這個 QR Code 放在 Demo 桌上，大家掃了就能試玩和投票。</p>
+      <div class="success">
+        <div class="qr" id="success-qr"></div>
+        <div>
+          <p style="margin:0 0 0.4rem;color:var(--ink-faint)">作品頁</p>
+          <a class="link-box" id="success-link" href="#"></a>
+        </div>
+        <div style="display:flex;gap:0.8rem;flex-wrap:wrap">
+          <a class="btn" id="success-open" href="#">打開作品頁</a>
+          <button class="btn is-quiet" type="button" id="again-btn">再投一件</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
