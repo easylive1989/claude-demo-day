@@ -107,13 +107,14 @@ export function createGasEnv(opts = {}) {
   };
 
   const cache = new Map();
-  const counters = { lockAcquired: 0 };
+  const counters = { lockAcquired: 0, flushed: 0 };
 
   const context = {
     console,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => spreadsheet,
       openById: () => spreadsheet,
+      flush: () => { counters.flushed++; },
     },
     PropertiesService: {
       getScriptProperties: () => ({

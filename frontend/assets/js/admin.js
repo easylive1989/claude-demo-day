@@ -90,6 +90,7 @@ function setStep(prefix, cls, stateText, buttonText) {
 function renderStats() {
   const s = data.stats;
   const items = [['作品', s.works], ['上架中', s.published], ['總票數', s.votes], ['投票裝置', s.voters]];
+  if (s.votes_ignored) items.push(['不計入的票', s.votes_ignored]);
   $('stats').replaceChildren(...items.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
 }
 

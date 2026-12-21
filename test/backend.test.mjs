@@ -192,6 +192,39 @@ describe('投票', () => {
     assert.equal(vote(sample).error, 'VALIDATION');
   });
 
+  test('投票只在寫入那一步取鎖，並在放鎖前 flush', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    const lockBefore = env.counters.lockAcquired;
+    const flushBefore = env.counters.flushed;
+    vote(workIds[0]);
+    assert.equal(env.counters.lockAcquired, lockBefore + 1);
+    assert.equal(env.counters.flushed, flushBefore + 1);
+  });
+
+  test('同時送出而超過規則的票，算票時不計入', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    // 模擬同一裝置的請求同時通過檢查：直接寫入 7 票，其中重複投作品0 一次
+    const sheet = env.sheets.Votes;
+    const raw = [0, 0, 1, 2, 3, 4, 5].map((i, n) => [`v_race${n}`, workIds[i], voter(9), `2026-12-30T12:0${n}:00Z`]);
+    raw.forEach((row) => sheet.appendRow(row));
+
+    const mine = env.get({ action: 'myvotes', voter_id: voter(9) }).data;
+    assert.deepEqual(mine.voted, [workIds[0], workIds[1], workIds[2], workIds[3], workIds[4]]);
+    assert.equal(mine.remaining, 0);
+    assert.equal(vote(workIds[6], voter(9)).error, 'NO_VOTES_LEFT');
+
+    const overview = admin(env, 'overview').data;
+    assert.equal(overview.stats.votes, 5);
+    assert.equal(overview.stats.votes_ignored, 2);
+    const votesOf = (id) => overview.works.find((w) => w.work_id === id).votes;
+    assert.equal(votesOf(workIds[0]), 1, '重複的票只算一次');
+    assert.equal(votesOf(workIds[5]), 0, '第 6 票不算');
+
+    admin(env, 'reveal');
+    const results = env.get({ action: 'state' }).data.results;
+    assert.equal(results.reduce((sum, r) => sum + r.votes, 0), 5);
+  });
+
   test('無效的裝置識別', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
     assert.equal(vote(workIds[0], 'x').error, 'VALIDATION');

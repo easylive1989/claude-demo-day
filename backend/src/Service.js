@@ -224,10 +224,30 @@ function votesOf_(voterId, votes) {
   return votes.filter((v) => v.voter_id === voterId).map((v) => v.work_id);
 }
 
+/**
+ * 依寫入順序套用投票規則，回傳「有效票」。
+ * 投票不排隊（不取全域鎖），同一裝置同時送出的票可能都被寫入；
+ * 這裡保證每台裝置只算最早的 votes_per_voter 票，且 allow_repeat 關閉時同一作品只算一次。
+ */
+function effectiveVotes_(rows, config) {
+  const perVoter = {};
+  return rows.filter((v) => {
+    const mine = perVoter[v.voter_id] || (perVoter[v.voter_id] = []);
+    if (mine.length >= config.votes_per_voter) return false;
+    if (!config.allow_repeat && mine.indexOf(v.work_id) >= 0) return false;
+    mine.push(v.work_id);
+    return true;
+  });
+}
+
+function readEffectiveVotes_(config) {
+  return effectiveVotes_(openTable_(SHEETS.VOTES).all(), config);
+}
+
 function getMyVotes_(voterIdRaw) {
   const voterId = requireVoterId_(voterIdRaw);
   const config = readConfig_();
-  const voted = votesOf_(voterId, openTable_(SHEETS.VOTES).all());
+  const voted = votesOf_(voterId, readEffectiveVotes_(config));
   return { voted: voted, remaining: Math.max(0, config.votes_per_voter - voted.length) };
 }
 
@@ -240,26 +260,30 @@ function castVote_(body) {
   const work = getPublicWork_(workId);
   if (work.is_sample) throw new AppError_('VALIDATION', '範例作品不參加投票');
 
-  return withLock_(() => {
-    const table = openTable_(SHEETS.VOTES);
-    const voted = votesOf_(voterId, table.all());
-    if (voted.length >= config.votes_per_voter) {
-      throw new AppError_('NO_VOTES_LEFT', '你的 ' + config.votes_per_voter + ' 票都投完了');
-    }
-    if (!config.allow_repeat && voted.indexOf(workId) >= 0) {
-      throw new AppError_('ALREADY_VOTED', '你已經投過這件作品了');
-    }
-    table.append({ vote_id: newId_('v'), work_id: workId, voter_id: voterId, voted_at: now_().toISOString() });
-    voted.push(workId);
-    return { voted: voted, remaining: config.votes_per_voter - voted.length };
+  // 讀取與檢查都在鎖外平行進行；同一裝置同時送出而多寫的票，由 effectiveVotes_ 在算票時排除
+  const table = openTable_(SHEETS.VOTES);
+  const voted = votesOf_(voterId, effectiveVotes_(table.all(), config));
+  if (voted.length >= config.votes_per_voter) {
+    throw new AppError_('NO_VOTES_LEFT', '你的 ' + config.votes_per_voter + ' 票都投完了');
+  }
+  if (!config.allow_repeat && voted.indexOf(workId) >= 0) {
+    throw new AppError_('ALREADY_VOTED', '你已經投過這件作品了');
+  }
+  const row = { vote_id: newId_('v'), work_id: workId, voter_id: voterId, voted_at: now_().toISOString() };
+  // 試算表同時 appendRow 會互相覆蓋，所以只有「寫入一列」這一步要排隊，並在放鎖前 flush
+  withLock_(() => {
+    table.append(row);
+    SpreadsheetApp.flush();
   });
+  voted.push(workId);
+  return { voted: voted, remaining: Math.max(0, config.votes_per_voter - voted.length) };
 }
 
 // ---------- 排名與狀態 ----------
 
-function computeRanking_(config) {
+function computeRanking_(config, effective) {
   const counts = {};
-  openTable_(SHEETS.VOTES).all().forEach((v) => {
+  (effective || readEffectiveVotes_(config)).forEach((v) => {
     counts[v.work_id] = (counts[v.work_id] || 0) + 1;
   });
   const rows = readWorks_()
@@ -308,9 +332,10 @@ function adminOverview_() {
   const config = readConfig_();
   const submitters = {};
   openTable_(SHEETS.SUBMITTERS).all().forEach((s) => { submitters[s.submitter_id] = s; });
+  const raw = openTable_(SHEETS.VOTES).all();
+  const votes = effectiveVotes_(raw, config);
   const ranking = {};
-  computeRanking_(config).forEach((r) => { ranking[r.work_id] = r; });
-  const votes = openTable_(SHEETS.VOTES).all();
+  computeRanking_(config, votes).forEach((r) => { ranking[r.work_id] = r; });
   const counts = {};
   votes.forEach((v) => { counts[v.work_id] = (counts[v.work_id] || 0) + 1; });
 
@@ -331,6 +356,7 @@ function adminOverview_() {
       works: works.length,
       published: works.filter((w) => w.status === 'published').length,
       votes: votes.length,
+      votes_ignored: raw.length - votes.length,
       voters: Object.keys(voters).length,
       luma: openTable_(SHEETS.LUMA).all().length,
     },
