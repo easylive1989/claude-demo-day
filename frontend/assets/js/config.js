@@ -1,5 +1,5 @@
 // 部署 Apps Script 後，把 Web App 網址填在 PROD_API_URL。
-const PROD_API_URL = '';
+const PROD_API_URL = 'https://script.google.com/macros/s/AKfycbzUWn29UIgZDWzAZh6Jp_3UBeobjO7gI7AsHsF2pucZaIqflVOHRO1VuWSa-Yw30QQCIA/exec';
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 

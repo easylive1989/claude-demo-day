@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "dev": "node dev/server.mjs"
+    "dev": "node dev/server.mjs",
+    "deploy:backend": "clasp push -f && clasp deploy -i AKfycbzUWn29UIgZDWzAZh6Jp_3UBeobjO7gI7AsHsF2pucZaIqflVOHRO1VuWSa-Yw30QQCIA -d update"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1"

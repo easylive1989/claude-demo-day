@@ -45,7 +45,7 @@ npm run dev       # http://localhost:8787 ，後台密碼 admin
 4. `npx @google/clasp push -f`
 5. 在 Apps Script 編輯器執行 `setup`，授權後到執行紀錄看 `ADMIN_PASSWORD`
 6. `npx @google/clasp deploy -d "v1"`，取得 Web App 網址（`https://script.google.com/macros/s/…/exec`）
-7. 之後更新程式：`clasp push -f && clasp deploy -i <deploymentId>`（沿用同一個網址）
+7. 之後更新程式：`npm run deploy:backend`（沿用同一個網址）
 
 ### 前端
 
