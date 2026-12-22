@@ -193,3 +193,11 @@ body[data-mode='start'] .start { display: flex; }
   position: absolute; inset: 0;
   background: radial-gradient(80% 70% at 50% 100%, #4a3026 0%, var(--paper) 70%);
 }
+
+/* ---------- 選擇投影螢幕 ---------- */
+.display-picker { margin-top: 2vh; }
+.start .display-picker .btn { margin-top: 0; }
+.start .display-note { font-size: 1.9vh; color: var(--ink-faint); margin: 1vh 0 0; }
+.displays { border: 0; margin: 0; padding: 0; }
+.displays legend { padding: 0; margin-bottom: 1vh; font-size: 2.2vh; color: var(--ink-soft); }
+.displays .choice { --spark: var(--clay); font-size: 2vh; }

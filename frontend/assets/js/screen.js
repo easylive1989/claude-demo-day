@@ -1,6 +1,7 @@
 import { apiGet } from './api.js';
 import { SITE_BASE } from './config.js';
 import { h, categoryOf, qrSvg } from './ui.js';
+import { mountDisplayPicker, enterFullscreen } from './displays.js';
 import { FireworksStage, ClapDetector } from './fireworks.js';
 
 const params = new URLSearchParams(location.search);
@@ -249,7 +250,7 @@ function nextRevealStep() {
 
 async function begin() {
   // 不等全螢幕完成：有些環境的 Promise 永遠不會結束
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!document.fullscreenElement) enterFullscreen();
   // 麥克風在背景啟動，不讓權限視窗卡住輪播
   const detector = new ClapDetector({
     onClap,
@@ -264,13 +265,14 @@ async function begin() {
 }
 
 $('start-btn').addEventListener('click', begin);
+mountDisplayPicker($('display-picker'));
 
 document.addEventListener('keydown', (e) => {
   const mode = body.dataset.mode;
   if (mode === 'start') return;
   const key = e.key.toLowerCase();
   if (key === 'f') {
-    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen(); else enterFullscreen();
   } else if (mode === 'reveal') {
     if (key === ' ' || key === 'arrowright' || key === 'enter') { e.preventDefault(); nextRevealStep(); }
   } else if (key === ' ' || key === 'arrowright') {

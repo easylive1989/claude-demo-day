@@ -141,6 +141,12 @@ async function updateWork(workId, patch) {
   }
 }
 
+// 主螢幕開成獨立視窗：投到外接螢幕時，後台還留在筆電上
+$('open-screen').addEventListener('click', (e) => {
+  const win = window.open(e.currentTarget.href, 'demoday-screen', 'popup,width=1100,height=720');
+  if (win) { e.preventDefault(); win.focus(); }
+});
+
 // ---------- 流程按鈕 ----------
 
 async function setConfig(patch, message) {
