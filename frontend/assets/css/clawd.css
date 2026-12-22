@@ -1,8 +1,15 @@
 /* 載入中：Clawd 把煙火筒扛到右邊，放好後升空一發，再走回去搬下一支。
  * 一輪 5 秒；沒有動畫時（減少動態效果）停在扛到一半的樣子。
  */
-.loader { padding: 2.5rem 0; }
-.loader .loading { padding: 0; margin: 1rem 0 0; }
+.loader {
+  /* 扣掉頁首、標題與 main 的底部留白，讓動畫落在剩下空間的正中央 */
+  min-height: max(16rem, calc(100dvh - 18rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.loader .loading { padding: 0; margin: 1rem 0 0; text-align: center; }
 .clawd { display: block; width: min(100%, 460px); height: auto; overflow: visible; }
 .clawd * { --t: 5s; }
 

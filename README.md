@@ -51,6 +51,8 @@ npm run dev       # http://localhost:8787 ，後台密碼 admin
 
 把 Web App 網址填進 `frontend/assets/js/config.js` 的 `PROD_API_URL`，再把 `frontend/` 放到任何靜態主機（GitHub Pages 等）。必須是 HTTPS，主螢幕才能用麥克風。
 
+GitHub Actions 部署時會用 `scripts/stamp-assets.sh` 替 CSS、JS 網址加上 commit 版本號，避免瀏覽器把新頁面配到快取裡的舊程式。
+
 ## 活動當天操作
 
 ### 主螢幕電腦
