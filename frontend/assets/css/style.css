@@ -54,6 +54,9 @@ body {
   line-height: 1.6;
 }
 
+/* 只有單欄內容的頁面（投稿）：外框縮到和表單一樣寬，整體才會置中 */
+body.is-narrow { --page: min(34rem, 100% - 2.5rem); }
+
 a { color: inherit; }
 
 :focus-visible {
@@ -233,7 +236,8 @@ h2 { font-size: var(--step-2); }
   border-color: var(--clay);
 }
 .field [aria-invalid='true'] { border-color: var(--danger); }
-.field .error { color: var(--danger); font-size: var(--step--1); min-height: 0; }
+.field .error { color: var(--danger); font-size: var(--step--1); margin: 0; }
+.field .error:empty { display: none; }
 
 .choice-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .choice {
