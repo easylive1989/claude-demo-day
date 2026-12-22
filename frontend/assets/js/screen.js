@@ -33,8 +33,14 @@ async function refreshWorks() {
     works = await apiGet('works');
     localStorage.setItem(CACHE_KEY, JSON.stringify(works));
     offline = false;
-  } catch {
-    offline = true; // 斷線時沿用快取繼續輪播
+  } catch (err) {
+    if (err.code === 'WALL_CLOSED') {
+      works = []; // 作品牆未公開，主螢幕也不播作品
+      localStorage.removeItem(CACHE_KEY);
+      offline = false;
+    } else {
+      offline = true; // 斷線時沿用快取繼續輪播
+    }
   }
   renderChip();
 }
@@ -85,8 +91,9 @@ function startRotation() {
 function showEmpty() {
   clearTimeout(timer);
   $('frame-holder').replaceChildren(h('div', { class: 'empty-stage' }));
-  $('np-title').textContent = '作品募集中';
-  $('np-author').textContent = '掃描右邊的 QR Code 投稿你的作品';
+  const collecting = !state || state.submission_open;
+  $('np-title').textContent = collecting ? '作品募集中' : '作品即將公開';
+  $('np-author').textContent = collecting ? '掃描右邊的 QR Code 投稿你的作品' : '先掃描右邊的 QR Code，公開後就能試玩和投票';
   $('np-category-label').textContent = '';
   $('np-table').textContent = '';
   $('np-count').textContent = '';

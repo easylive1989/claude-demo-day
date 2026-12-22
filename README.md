@@ -10,11 +10,11 @@
 
 | 頁面 | 用途 |
 |---|---|
-| `index.html` | 作品牆（首頁），手機為作品列表 |
+| `index.html` | 作品牆（首頁），手機為作品列表。預設不公開，由後台開關 |
 | `submit.html` | 投稿頁，只收作品連結，檢查 Luma 報名名單，每人最多 2 件 |
 | `work.html?id=` | 作品詳情、iframe 試玩、投票（每台裝置 5 票） |
 | `screen.html` | 主螢幕：輪播作品、拍手煙火、頒獎揭曉 |
-| `admin.html` | 管理後台：開關投稿／投票、揭曉、上下架、Demo 桌、規則、Luma 名單 |
+| `admin.html` | 管理後台：開關投稿／作品牆／投票、揭曉、上下架、Demo 桌、規則、Luma 名單 |
 
 試算表工作表：`Submitters`、`Works`、`Votes`、`Config`、`LumaList`。
 
@@ -66,7 +66,7 @@ npm run dev       # http://localhost:8787 ，後台密碼 admin
 |---|---|
 | 活動前 | 「Luma 報名名單」貼上 Luma 匯出的 CSV；「工作人員新增作品」放範例煙火 |
 | 現場 | 依 Demo 桌填桌號；有問題的作品改成「下架」 |
-| 20:00 | 投稿會在截止時間自動關閉；按「開放投票」 |
+| 20:00 | 投稿會在截止時間自動關閉；按「公開作品牆」，再按「開放投票」 |
 | 20:25 | 按「關閉投票」 |
 | 20:35 | 按「揭曉結果」，主螢幕約 4 秒內切到揭曉畫面，由主螢幕電腦按空白鍵逐一公布第三、二、一名 |
 
@@ -76,7 +76,7 @@ npm run dev       # http://localhost:8787 ，後台密碼 admin
 node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread --seconds 300 --readers 20
 ```
 
-需要先開放投票；作品少於 5 件時，要暫時把 Config 的 `allow_repeat` 改成 TRUE。測試裝置的識別碼都以 `loadtest-` 開頭，測完要清掉 Votes 工作表裡的這些列。
+需要先公開作品牆並開放投票；作品少於 5 件時，要暫時把 Config 的 `allow_repeat` 改成 TRUE。測試裝置的識別碼都以 `loadtest-` 開頭，測完要清掉 Votes 工作表裡的這些列。
 
 2026/12/21 對正式後端的結果：
 
@@ -98,6 +98,7 @@ node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread
 
 ## 已知限制
 
+- 作品牆未公開時，API 不給作品清單，主螢幕也不播作品；但單件作品的連結與 QR Code 仍可開啟。
 - 免登入投票以裝置識別（localStorage）防重複，換瀏覽器或無痕視窗可以多投。
 - 有些網站禁止被 iframe 嵌入，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
 - 揭曉動畫是新寫的版本，沒有沿用 Build Day 的程式。

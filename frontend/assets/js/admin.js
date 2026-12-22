@@ -71,8 +71,12 @@ function renderFlow() {
     subOpen ? `開放中，${formatTime(c.submission_deadline)} 自動截止` : (c.submission_open ? '已過截止時間' : '已關閉'),
     c.submission_open ? '關閉投稿' : '重新開放投稿');
 
+  setStep('wall', c.wall_open ? 'is-on' : '',
+    c.wall_open ? '公開中，所有人都看得到作品清單' : '未公開，只有單件作品的連結能開',
+    c.wall_open ? '關閉作品牆' : '公開作品牆');
+
   setStep('vote', c.voting_open ? 'is-on' : (c.reveal_triggered ? 'is-done' : ''),
-    c.voting_open ? `開放中，每人 ${c.votes_per_voter} 票` : '未開放',
+    c.voting_open ? `開放中，每人 ${c.votes_per_voter} 票${c.wall_open ? '' : '。作品牆還沒公開，大家找不到作品'}` : '未開放',
     c.voting_open ? '關閉投票' : '開放投票');
 
   setStep('reveal', c.reveal_triggered ? 'is-done' : '',
@@ -152,6 +156,11 @@ async function setConfig(patch, message) {
 $('sub-toggle').addEventListener('click', () => {
   const open = !data.config.submission_open;
   setConfig({ submission_open: open }, open ? '已開放投稿' : '已關閉投稿');
+});
+
+$('wall-toggle').addEventListener('click', () => {
+  const open = !data.config.wall_open;
+  setConfig({ wall_open: open }, open ? '作品牆已公開' : '作品牆已關閉');
 });
 
 $('vote-toggle').addEventListener('click', () => {

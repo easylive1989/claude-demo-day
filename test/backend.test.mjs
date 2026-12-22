@@ -42,6 +42,7 @@ describe('setup', () => {
     const state = env.get({ action: 'state' });
     assert.equal(state.ok, true);
     assert.equal(state.data.votes_per_voter, 5);
+    assert.equal(state.data.wall_open, false);
     assert.equal(state.data.voting_open, false);
     assert.equal(state.data.submission_open, true);
     assert.equal(state.data.results, null);
@@ -59,6 +60,7 @@ describe('投稿', () => {
   beforeEach(() => {
     env = makeEnv();
     importLuma(env, ['a@example.com', 'b@example.com']);
+    admin(env, 'setConfig', { patch: { wall_open: true } });
   });
 
   test('已報名者可投稿，作品立即出現在作品牆', () => {
@@ -125,6 +127,40 @@ describe('投稿', () => {
     const before = env.counters.lockAcquired;
     submit(env);
     assert.ok(env.counters.lockAcquired > before);
+  });
+});
+
+describe('作品牆公開', () => {
+  let env;
+  let workId;
+  beforeEach(() => {
+    env = makeEnv();
+    admin(env, 'setConfig', { patch: { luma_check: false } });
+    workId = submit(env, { category: 'game' }).data.work_id;
+  });
+
+  test('預設不公開，清單拿不到', () => {
+    const res = env.get({ action: 'works' });
+    assert.equal(res.error, 'WALL_CLOSED');
+    assert.equal(res.data, undefined);
+  });
+
+  test('後台可以公開，也可以再關起來（不受作品快取影響）', () => {
+    admin(env, 'setConfig', { patch: { wall_open: true } });
+    assert.equal(env.get({ action: 'state' }).data.wall_open, true);
+    assert.equal(env.get({ action: 'works' }).data.length, 1);
+    admin(env, 'setConfig', { patch: { wall_open: false } });
+    assert.equal(env.get({ action: 'works' }).error, 'WALL_CLOSED');
+  });
+
+  test('未公開時，單件作品連結與投票仍可用', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    assert.equal(env.get({ action: 'work', id: workId }).data.work_id, workId);
+    assert.equal(env.post({ action: 'vote', voter_id: voter(1), work_id: workId }).ok, true);
+  });
+
+  test('未公開時，後台仍看得到所有作品', () => {
+    assert.equal(admin(env, 'overview').data.works.length, 1);
   });
 });
 
@@ -275,7 +311,7 @@ describe('投票', () => {
   });
 
   test('揭曉前不公開票數，揭曉後關閉投票並公布排名', () => {
-    admin(env, 'setConfig', { patch: { voting_open: true } });
+    admin(env, 'setConfig', { patch: { voting_open: true, wall_open: true } });
     // 作品2: 3 票, 作品0: 2 票, 作品1: 2 票, 作品3: 1 票
     vote(workIds[2], voter(1)); vote(workIds[2], voter(2)); vote(workIds[2], voter(3));
     vote(workIds[0], voter(1)); vote(workIds[0], voter(2));

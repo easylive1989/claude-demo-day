@@ -8,7 +8,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   return respond_(() => {
     switch (p.action) {
-      case 'works': return listPublicWorks_();
+      case 'works': return getWall_();
       case 'work': return getPublicWork_(p.id);
       case 'state': return getPublicState_();
       case 'myvotes': return getMyVotes_(p.voter_id);

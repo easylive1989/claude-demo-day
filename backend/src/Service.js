@@ -117,6 +117,12 @@ function listPublicWorks_() {
   return works;
 }
 
+/** 作品牆：未公開時不給清單。單件作品（投稿者手上的連結與 QR Code）不受影響。 */
+function getWall_() {
+  if (!readConfig_().wall_open) throw new AppError_('WALL_CLOSED', '作品牆還沒公開');
+  return listPublicWorks_();
+}
+
 function invalidateWorks_() {
   CacheService.getScriptCache().remove(CACHE_KEYS.works);
 }
@@ -343,6 +349,7 @@ function getPublicState_() {
   return {
     submission_open: isSubmissionOpen_(config),
     submission_deadline: config.submission_deadline,
+    wall_open: config.wall_open,
     voting_open: config.voting_open,
     reveal_triggered: config.reveal_triggered,
     votes_per_voter: config.votes_per_voter,

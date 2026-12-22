@@ -7,7 +7,7 @@ const list = document.getElementById('works');
 const loading = document.getElementById('loading');
 const filters = document.getElementById('filters');
 
-let works = [];
+let works = []; // null 代表作品牆還沒公開
 let state = null;
 
 function votingText(s) {
@@ -27,7 +27,17 @@ function renderStatus() {
   document.getElementById('submit-link').hidden = !state.submission_open;
 }
 
+function renderClosed() {
+  document.getElementById('count').textContent = '';
+  list.replaceChildren(h('li', { class: 'empty' },
+    '作品牆還沒公開，公開後所有作品會列在這裡。',
+    ...(state.submission_open ? ['想參加的話，', h('a', { href: 'submit.html' }, '現在就能投稿'), '。'] : [])));
+}
+
 function renderWorks() {
+  document.getElementById('lede').hidden = !works;
+  filters.hidden = !works;
+  if (!works) { renderClosed(); return; }
   const filter = filters.querySelector('input:checked').value;
   const voted = new Set(currentVotes().voted);
   const shown = works.filter((w) => !filter || w.category === filter);
@@ -58,9 +68,18 @@ function renderWorks() {
   }));
 }
 
+async function fetchWorks() {
+  try {
+    return await apiGet('works');
+  } catch (err) {
+    if (err.code === 'WALL_CLOSED') return null;
+    throw err;
+  }
+}
+
 async function refresh() {
   try {
-    const [nextWorks, nextState] = await Promise.all([apiGet('works'), apiGet('state')]);
+    const [nextWorks, nextState] = await Promise.all([fetchWorks(), apiGet('state')]);
     works = nextWorks;
     state = nextState;
     loading.hidden = true;

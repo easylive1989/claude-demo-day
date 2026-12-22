@@ -34,12 +34,17 @@
     <div id="panel" hidden>
       <section class="control" aria-labelledby="flow-h">
         <h2 id="flow-h">活動流程</h2>
-        <p class="hint-line">當天照順序操作：20:00 關投稿、開投票 → 20:25 關投票 → 20:35 揭曉。</p>
+        <p class="hint-line">作品牆預設不公開，開投票前記得先公開。當天順序：20:00 關投稿、公開作品牆、開投票 → 20:25 關投票 → 20:35 揭曉。</p>
         <div class="flow">
           <div class="flow-step">
             <h3>投稿</h3>
             <p class="flow-state" id="sub-state"></p>
             <button class="btn is-small" type="button" id="sub-toggle"></button>
+          </div>
+          <div class="flow-step">
+            <h3>作品牆</h3>
+            <p class="flow-state" id="wall-state"></p>
+            <button class="btn is-small" type="button" id="wall-toggle"></button>
           </div>
           <div class="flow-step">
             <h3>投票</h3>

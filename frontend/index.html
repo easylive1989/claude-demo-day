@@ -18,7 +18,7 @@
 
   <main>
     <h1>綻放你 2026 年最絢爛的煙火</h1>
-    <p class="lede">點開作品就能試玩，喜歡就投一票。每人 5 票，同一件作品只能投一次。</p>
+    <p class="lede" id="lede">點開作品就能試玩，喜歡就投一票。每人 5 票，同一件作品只能投一次。</p>
 
     <div class="status-line" id="status-line" aria-live="polite">
       <span class="pill" id="voting-pill">讀取中</span>
@@ -26,7 +26,7 @@
       <span id="count"></span>
     </div>
 
-    <div class="choice-row" role="group" aria-label="依類型篩選" id="filters" style="margin-bottom:0.6rem">
+    <div class="choice-row" role="group" aria-label="依類型篩選" id="filters" style="margin-bottom:0.6rem" hidden>
       <label class="choice" style="--spark: var(--clay)"><input type="radio" name="filter" value="" checked>全部</label>
       <label class="choice" style="--spark: var(--fig)"><input type="radio" name="filter" value="fireworks"><span class="spark" style="--spark: var(--fig)"></span>新年煙火</label>
       <label class="choice" style="--spark: var(--olive)"><input type="radio" name="filter" value="game"><span class="spark" style="--spark: var(--olive)"></span>互動小遊戲</label>

@@ -35,6 +35,7 @@ const DEFAULT_CONFIG = {
   allow_repeat: false,
   submission_open: true,
   submission_deadline: '2026-12-30T20:00:00+08:00',
+  wall_open: false,
   voting_open: false,
   reveal_triggered: false,
   luma_check: true,

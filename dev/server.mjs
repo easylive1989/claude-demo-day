@@ -37,7 +37,9 @@ const server = http.createServer(async (req, res) => {
     let out;
     if (req.method === 'POST') {
       let body = '';
-      for await (const chunk of req) body += chunk;
+      try {
+        for await (const chunk of req) body += chunk;
+      } catch { return; } // 瀏覽器換頁時中斷請求，不要讓伺服器跟著結束
       out = env.context.doPost({ postData: { contents: body } });
     } else {
       out = env.context.doGet({ parameter: Object.fromEntries(url.searchParams) });

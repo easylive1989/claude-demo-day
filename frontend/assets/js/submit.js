@@ -59,7 +59,7 @@ function showClosed(message) {
 }
 
 apiGet('state').then((state) => {
-  if (!state.submission_open) showClosed('投稿已截止。你還是可以到作品牆試玩和投票。');
+  if (!state.submission_open) showClosed(`投稿已截止。${state.wall_open ? '你還是可以到作品牆試玩和投票。' : ''}`);
 }).catch(() => { /* 讀不到狀態時仍允許送出，由後端把關 */ });
 
 form.addEventListener('submit', async (event) => {
@@ -83,7 +83,7 @@ form.addEventListener('submit', async (event) => {
     showSuccess(result);
   } catch (err) {
     if (err.code === 'SUBMISSION_CLOSED') {
-      showClosed('投稿已截止。你還是可以到作品牆試玩和投票。');
+      showClosed('投稿已截止。');
     } else {
       formError.textContent = err.message;
       formError.hidden = false;
