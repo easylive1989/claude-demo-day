@@ -171,8 +171,10 @@ describe('投稿', () => {
     test('等鎖時同一人剛好寫入，不會重複建立投稿者或超過件數', () => {
       env.lock.onAcquire = () => {
         env.lock.onAcquire = null;
+        env.lock.held = false; // 模擬這兩件在我們拿到鎖之前先寫完
         submit(env, { title: '一' });
         submit(env, { title: '二' });
+        env.lock.held = true;
       };
       assert.equal(submit(env, { title: '三' }).error, 'LIMIT_REACHED');
       assert.equal(works().length, 2);
@@ -435,6 +437,40 @@ describe('管理後台', () => {
     assert.equal(admin(env, 'overview').data.stats.luma, 2);
     importLuma(env, ['z@a.com']);
     assert.equal(admin(env, 'overview').data.stats.luma, 1);
+  });
+
+  describe('寫入卡住偵測', () => {
+    const status = () => admin(env, 'lockStatus').data;
+
+    test('平常與剛拿到鎖時不警告，寫完會清掉紀錄', () => {
+      assert.deepEqual(status(), { stuck: false });
+      env.context.withLock_('投稿', () => assert.deepEqual(status(), { stuck: false }));
+      env.setNow(AFTER_DEADLINE);
+      env.lock.busy = true;
+      assert.deepEqual(status(), { stuck: false });
+    });
+
+    test('佔鎖太久會回報是誰、多久，而且不碰試算表', () => {
+      env.setNow('2026-12-30T11:00:00Z');
+      env.context.withLock_('投稿', () => {
+        env.setNow('2026-12-30T11:00:35Z');
+        env.context.SpreadsheetApp.getActiveSpreadsheet = () => { throw new Error('試算表沒回應'); };
+        assert.deepEqual(status(), { stuck: true, seconds: 35, what: '投稿', since: '2026-12-30T11:00:00.000Z' });
+      });
+    });
+
+    test('被強制終止而留下的紀錄不會誤報', () => {
+      env.setNow('2026-12-30T11:00:00Z');
+      env.context.noteLock_('投票');
+      env.setNow('2026-12-30T11:05:00Z');
+      assert.deepEqual(status(), { stuck: false });
+      env.lock.busy = true;
+      assert.deepEqual(status(), { stuck: false }, '紀錄已清掉');
+    });
+
+    test('沒有密碼查不到', () => {
+      assert.equal(env.post({ action: 'admin', password: 'x', op: 'lockStatus' }).error, 'UNAUTHORIZED');
+    });
   });
 
   test('修改作品桌號與狀態', () => {

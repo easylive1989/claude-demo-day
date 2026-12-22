@@ -57,4 +57,5 @@ const LIMITS = {
 const CACHE_KEYS = {
   works: 'works_v1',
   config: 'config_v1',
+  lock: 'lock_v1',
 };

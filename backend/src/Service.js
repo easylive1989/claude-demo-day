@@ -19,15 +19,46 @@ function newId_(prefix) {
 
 // 投稿頁會自動重試，所以不必在後端久等（同時執行數也有上限）
 const SUBMIT_LOCK_MS = 8000;
+const LOCK_STUCK_SECONDS = 10; // 平常一兩秒就放開，超過就當作卡住
 
-function withLock_(fn, waitMs) {
+/** 記下誰從什麼時候開始佔著鎖，給後台判斷有沒有卡住。記錄失敗不影響寫入。 */
+function noteLock_(what) {
+  try {
+    const cache = CacheService.getScriptCache();
+    if (what) cache.put(CACHE_KEYS.lock, JSON.stringify({ what: what, since: now_().getTime() }), 900);
+    else cache.remove(CACHE_KEYS.lock);
+  } catch (err) { console.warn('noteLock_: ' + err); }
+}
+
+/**
+ * 寫入是否卡住。只看快取和鎖、不碰試算表，試算表沒回應時才查得到。
+ * 被強制終止的執行來不及清掉紀錄，所以超過時間時要試拿一次鎖，確定真的還被佔著。
+ */
+function lockStatus_() {
+  const raw = CacheService.getScriptCache().get(CACHE_KEYS.lock);
+  if (!raw) return { stuck: false };
+  const held = JSON.parse(raw);
+  const seconds = Math.round((now_().getTime() - held.since) / 1000);
+  if (seconds < LOCK_STUCK_SECONDS) return { stuck: false };
+  const lock = LockService.getScriptLock();
+  if (lock.tryLock(1)) {
+    noteLock_(null);
+    lock.releaseLock();
+    return { stuck: false };
+  }
+  return { stuck: true, seconds: seconds, what: held.what, since: new Date(held.since).toISOString() };
+}
+
+function withLock_(what, fn, waitMs) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(waitMs || 25000)) {
     throw new AppError_('BUSY', '系統忙碌中，請稍後再試一次');
   }
+  noteLock_(what);
   try {
     return fn();
   } finally {
+    noteLock_(null);
     lock.releaseLock();
   }
 }
@@ -213,7 +244,7 @@ function submitWork_(body) {
     }
   }
 
-  return withLock_(() => {
+  return withLock_('投稿', () => {
     if (!submitter) submitter = findSubmitter(); // 等鎖的時候，同一人可能剛好寫入了
     const rows = works.all();
     const landed = findLanded(rows);
@@ -339,7 +370,7 @@ function castVote_(body) {
   }
   const row = { vote_id: voteId, work_id: workId, voter_id: voterId, voted_at: now_().toISOString() };
   // 試算表同時 appendRow 會互相覆蓋，所以只有「寫入一列」這一步要排隊，並在放鎖前 flush
-  withLock_(() => {
+  withLock_('投票', () => {
     table.append(row);
     SpreadsheetApp.flush();
   });
@@ -453,7 +484,7 @@ function adminUpdateWork_(body) {
   if ('bonus' in patch) clean.bonus = toBool_(patch.bonus);
 
   const table = openTable_(SHEETS.WORKS);
-  return withLock_(() => {
+  return withLock_('修改作品', () => {
     const row = table.all().find((w) => w.work_id === body.work_id);
     if (!row) throw new AppError_('NOT_FOUND', '找不到這件作品');
     table.update(row._row, clean);
@@ -479,7 +510,7 @@ function adminAddWork_(body) {
     submitted_at: now_().toISOString(),
   };
   const table = openTable_(SHEETS.WORKS);
-  return withLock_(() => {
+  return withLock_('新增作品', () => {
     table.append(work);
     SpreadsheetApp.flush();
     invalidateWorks_();
@@ -497,7 +528,7 @@ function adminImportLuma_(body) {
     rows.push({ email: email, name: String(e.name || '').trim().slice(0, 60) });
   });
   const table = openTable_(SHEETS.LUMA);
-  return withLock_(() => {
+  return withLock_('匯入名單', () => {
     table.replaceAll(rows);
     SpreadsheetApp.flush();
     return { count: rows.length };
@@ -519,6 +550,7 @@ function adminAction_(body) {
     case 'resetReveal':
       writeConfig_({ reveal_triggered: false });
       return adminOverview_();
+    case 'lockStatus': return lockStatus_();
     case 'importLuma': return adminImportLuma_(body);
     default: throw new AppError_('VALIDATION', '未知的操作：' + body.op);
   }

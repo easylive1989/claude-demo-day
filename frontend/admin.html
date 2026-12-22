@@ -39,6 +39,16 @@
     </dialog>
 
     <div id="panel" hidden>
+      <div class="lock-alert" id="lock-alert" role="alert" hidden>
+        <h2 id="lock-title"></h2>
+        <p id="lock-detail"></p>
+        <ol>
+          <li>按下面的按鈕，用這個專案的 Google 帳號打開「執行項目」。</li>
+          <li>找到狀態是「執行中」、開始時間最早的那一筆，按右邊的「⋮」→「終止」，再確認一次。</li>
+          <li>約半分鐘內會恢復，這個警告也會自動消失。</li>
+        </ol>
+        <a class="btn" id="lock-link" target="_blank" rel="noopener noreferrer">前往終止</a>
+      </div>
       <section class="control" aria-labelledby="flow-h">
         <h2 id="flow-h">活動流程</h2>
         <p class="hint-line">作品牆預設不公開，開投票前記得先公開。當天順序：20:00 關投稿、公開作品牆、開投票 → 20:25 關投票 → 20:35 揭曉。</p>

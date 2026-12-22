@@ -1,4 +1,5 @@
 import { apiPost } from './api.js';
+import { EXECUTIONS_URL } from './config.js';
 import { h, categoryOf, toast, formatTime } from './ui.js';
 import { describe, displayKey } from './displays.js';
 
@@ -352,6 +353,37 @@ $('add').addEventListener('submit', async (e) => {
     toast(err.message, 'error');
   }
 });
+
+// ---------- 寫入卡住警告 ----------
+// 和 load() 分開查：試算表沒回應時 load() 也會卡住，這支不碰試算表。
+
+let stuckSince = 0; // 用本機時間推算，兩次查詢之間秒數也會跳
+
+function renderLockAlert() {
+  $('lock-alert').hidden = !stuckSince;
+  if (stuckSince) $('lock-title').textContent = `寫入卡住 ${Math.round((Date.now() - stuckSince) / 1000)} 秒了`;
+}
+
+async function checkLock() {
+  let lock;
+  try {
+    lock = await apiPost({ action: 'admin', password, op: 'lockStatus' }, { timeout: 15000 });
+  } catch { return; } // 查不到就維持原狀，下次再查
+  const wasStuck = stuckSince > 0;
+  if (lock.stuck) {
+    stuckSince = Date.now() - lock.seconds * 1000;
+    const at = new Date(lock.since).toLocaleTimeString('zh-TW', { hour12: false });
+    $('lock-detail').textContent = `一筆「${lock.what}」從 ${at} 左右開始佔住寫入。其他投稿和投票正在排隊，會自動重送，不會重複。等它自己結束最久約 6 分鐘，急的話可以手動終止：`;
+  } else {
+    stuckSince = 0;
+    if (wasStuck) toast('寫入恢復正常了');
+  }
+  renderLockAlert();
+}
+
+$('lock-link').href = EXECUTIONS_URL;
+setInterval(() => { if (stuckSince) renderLockAlert(); }, 1000);
+setInterval(() => { if (password && !document.hidden && !$('panel').hidden) checkLock(); }, 10000);
 
 // ---------- 啟動 ----------
 

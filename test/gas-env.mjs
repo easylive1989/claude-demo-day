@@ -135,7 +135,7 @@ export function createGasEnv(opts = {}) {
       getScriptLock: () => ({
         tryLock: (ms) => {
           lock.waitMs = ms;
-          if (lock.busy) return false;
+          if (lock.busy || lock.held) return false;
           counters.lockAcquired++;
           lock.held = true;
           if (lock.onAcquire) lock.onAcquire();
