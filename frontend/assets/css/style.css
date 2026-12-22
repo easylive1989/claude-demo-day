@@ -1,7 +1,8 @@
 /* Claude Community Taiwan 年終 Demo Day
- * Claude Community 配色：陶土橘（clay）整片當底，上面放近黑字；內容區是象牙白底。
- * 陶土橘在白底上對比不足，不直接當小字顏色，要用 clay-text。
- * 作品類別：陶土橘＝煙火、綠 olive＝小遊戲、藍 blue＝其他。
+ * 象牙白底、淺灰圓角區塊、細線分隔、近黑襯線標題；一般按鈕是近黑色。
+ * 陶土橘（clay）只留給投票、送出作品與少量標記（.is-accent）；
+ * 它在白底上對比不足，不直接當小字顏色，要用 clay-text。
+ * 作品類別：陶土橘＝煙火、綠 cactus＝小遊戲、紫 plum＝其他。
  * 字型：標題 Lora＋思源宋體，內文 Poppins＋系統黑體（皆為公開字型）。
  * 主螢幕在 screen.css 換成深色版本。
  */
@@ -10,8 +11,9 @@
 :root {
   --paper: #faf9f5;
   --field: #ffffff;
-  --surface: #e8e6dc;
-  --line: #d1cfc5;
+  --surface: #f0eee6;
+  --surface-strong: #dedcd1;
+  --line: #dedcd1;
   --line-strong: #b0aea5;
   --ink: #141413;
   --ink-soft: #4a4945;
@@ -20,8 +22,8 @@
   --clay-hover: #e08b6e;
   --clay-text: #a8482a;
   --on-clay: #141413;
-  --olive: #788c5d;
-  --blue: #6a9bcc;
+  --cactus: #788c5d;
+  --plum: #827dbd;
   --danger: #b3261e;
 
   --font-display: 'Lora', 'Noto Serif TC', 'Songti TC', serif;
@@ -35,7 +37,7 @@
   --step-4: 2.8rem;
 
   --radius-s: 6px;
-  --radius-m: 14px;
+  --radius-m: 10px;
   --page: min(1080px, 100% - 2.5rem);
 }
 
@@ -81,10 +83,10 @@ a { color: inherit; }
 
 /* ---------- 頁首 ---------- */
 .site-header {
-  /* 整條陶土橘，內容仍對齊頁面寬度 */
+  /* 底線拉滿整個畫面，內容仍對齊頁面寬度 */
   padding-block: 0.9rem;
   padding-inline: calc((100% - var(--page)) / 2);
-  background: var(--clay);
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -100,11 +102,8 @@ a { color: inherit; }
   display: block;
   font-family: var(--font-body);
   font-size: var(--step--1);
+  color: var(--ink-faint);
 }
-.site-header .btn { --btn-bg: var(--ink); --btn-fg: var(--paper); }
-.site-header .btn:hover { background: #30302e; }
-.site-header .btn.is-quiet { --btn-bg: transparent; --btn-fg: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.site-header .btn.is-quiet:hover { background: rgb(20 20 19 / 0.1); }
 
 main { width: var(--page); margin: 0 auto; padding: 1.6rem 0 7rem; }
 
@@ -116,8 +115,8 @@ h2 { font-size: var(--step-2); }
 
 /* ---------- 按鈕 ---------- */
 .btn {
-  --btn-bg: var(--clay);
-  --btn-fg: var(--on-clay);
+  --btn-bg: var(--ink);
+  --btn-fg: var(--paper);
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -135,12 +134,14 @@ h2 { font-size: var(--step-2); }
   transition: transform 0.12s ease, background-color 0.2s ease;
 }
 .btn:active { transform: scale(0.97); }
-.btn:hover { background: var(--clay-hover); }
+.btn:hover { background: color-mix(in srgb, var(--btn-bg) 86%, var(--btn-fg)); }
+.btn.is-accent { --btn-bg: var(--clay); --btn-fg: var(--on-clay); }
+.btn.is-accent:hover { background: var(--clay-hover); }
 .btn[disabled] { cursor: not-allowed; opacity: 0.55; transform: none; }
 .btn.is-quiet {
   --btn-bg: transparent;
   --btn-fg: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .btn.is-quiet:hover { background: var(--surface); }
 .btn.is-small { min-height: 38px; padding: 0.55em 1em; font-size: var(--step--1); }
@@ -171,7 +172,7 @@ h2 { font-size: var(--step-2); }
   width: 0.55em; height: 0.55em; border-radius: 50%;
   background: var(--ink-faint);
 }
-.pill.is-live::before { background: var(--olive); box-shadow: 0 0 0 4px color-mix(in srgb, var(--olive) 20%, transparent); }
+.pill.is-live::before { background: var(--cactus); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cactus) 20%, transparent); }
 .pill.is-off::before { background: var(--line-strong); }
 
 /* ---------- 作品列表（作品牆） ---------- */
@@ -182,11 +183,23 @@ h2 { font-size: var(--step-2); }
   display: grid;
   gap: 0;
 }
+.works:not(:empty) { border-top: 1px solid var(--line-strong); }
 @media (min-width: 760px) {
   .works { grid-template-columns: repeat(2, 1fr); column-gap: 2.5rem; }
 }
-@media (min-width: 1100px) {
-  .works { grid-template-columns: repeat(3, 1fr); }
+/* 桌機、作品牆公開時：左邊標題與篩選固定，右邊是清單 */
+@media (min-width: 960px) {
+  main:has(#filters:not([hidden])) {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    column-gap: 4.5rem;
+    align-items: start;
+    padding-top: 2.6rem;
+  }
+  main:has(#filters:not([hidden])) .wall-intro { position: sticky; top: 2.6rem; }
+  main:has(#filters:not([hidden])) h1 { font-size: var(--step-4); }
+  main:has(#filters:not([hidden])) .works { grid-template-columns: 1fr; }
+  #count { width: 100%; }
 }
 .work-row a {
   display: grid;
@@ -194,7 +207,7 @@ h2 { font-size: var(--step-2); }
   gap: 0.25rem 0.9rem;
   align-items: baseline;
   padding: 1rem 0.2rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
   text-decoration: none;
 }
 .work-row a:hover .work-title { color: var(--clay-text); }
@@ -202,7 +215,7 @@ h2 { font-size: var(--step-2); }
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: var(--spark, var(--blue));
+  background: var(--spark, var(--plum));
   align-self: center;
 }
 .work-title {
@@ -239,7 +252,7 @@ h2 { font-size: var(--step-2); }
   min-height: 48px;
   padding: 0.7rem 0.9rem;
   border-radius: var(--radius-s);
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -260,11 +273,11 @@ h2 { font-size: var(--step-2); }
   gap: 0.5em;
   padding: 0.6em 1em;
   border-radius: 999px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line-strong);
   cursor: pointer;
 }
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
-.choice:has(input:checked) { border-color: var(--spark); background: color-mix(in srgb, var(--spark) 14%, transparent); }
+.choice:has(input:checked) { border-color: var(--ink); background: var(--surface-strong); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .form-error {
@@ -277,7 +290,9 @@ h2 { font-size: var(--step-2); }
 
 .steps {
   margin: 1.4rem 0 0;
-  padding-left: 1.3rem;
+  padding: 1rem 1.2rem 1rem 2.4rem;
+  border-radius: var(--radius-m);
+  background: var(--surface);
   color: var(--ink-soft);
   max-width: 34em;
 }

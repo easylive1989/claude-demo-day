@@ -3,11 +3,11 @@
 import { prefersReducedMotion } from './ui.js';
 
 const TUBES = [
-  { x: 392, h: 84, color: '#6a9bcc' },
+  { x: 392, h: 84, color: '#827dbd' },
   { x: 462, h: 104, color: '#788c5d' },
   { x: 532, h: 92, color: '#d97757' },
   { x: 602, h: 110, color: '#cbcadb' },
-  { x: 672, h: 88, color: '#bcd1ca' },
+  { x: 672, h: 88, color: '#629987' },
 ];
 const FIRE = ['#ff5f95', '#a6de62', '#ff8a4c', '#62b0ff', '#ffc857'];
 const GROUND = 430;

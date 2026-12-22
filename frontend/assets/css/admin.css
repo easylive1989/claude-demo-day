@@ -14,11 +14,12 @@ main > #panel > section { margin-top: 2.6rem; }
   padding: 1rem 1.1rem 1.2rem;
   border-radius: var(--radius-m);
   background: var(--surface);
-  border-top: 3px solid var(--line);
 }
-.flow-step.is-on { border-top-color: var(--olive); }
-.flow-step.is-done { border-top-color: var(--clay); }
-.flow-step h3 { font-size: var(--step-1); }
+.flow-step h3 { font-size: var(--step-1); display: flex; align-items: center; gap: 0.5em; }
+/* 狀態燈：灰＝還沒開始、綠＝進行中、橘＝已結束 */
+.flow-step h3::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--line-strong); }
+.flow-step.is-on h3::before { background: var(--cactus); }
+.flow-step.is-done h3::before { background: var(--clay); }
 .flow-state { margin: 0.3rem 0 0.9rem; color: var(--ink-soft); font-size: var(--step--1); min-height: 2.6em; }
 
 .stats {
@@ -46,7 +47,7 @@ main > #panel > section { margin-top: 2.6rem; }
   border: 1.5px solid var(--line); background: var(--field); color: var(--ink); font: inherit;
 }
 .admin-table input[type='text'] { width: 4.5rem; }
-.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--clay); }
+.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); }
 
 .rules-grid { max-width: none; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); align-items: end; }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; }

@@ -1,10 +1,11 @@
 /* 主螢幕：投影機 16:9，字級以 vh 計算，遠處也看得清楚 */
 body.screen {
-  /* 煙火要有暗背景才看得清楚，所以主螢幕用深色版；說明面板與開始畫面是陶土橘底 */
+  /* 煙火要有暗背景才看得清楚，所以主螢幕用深色版；作品說明區是象牙白底 */
   color-scheme: dark;
   --paper: #141413;
   --field: #1f1e1d;
   --surface: #30302e;
+  --surface-strong: #4a4945;
   --line: #4a4945;
   --ink: #faf9f5;
   --ink-soft: #e8e6dc;
@@ -17,18 +18,16 @@ body.screen {
 }
 body.screen[data-mode='start'] { cursor: auto; }
 
-/* 陶土橘底的區塊：文字一律近黑，其他元件跟著換色 */
-.lower-third, .start {
+/* 作品說明區換回淺色 */
+.lower-third {
   color-scheme: light;
   --ink: #141413;
-  --ink-soft: #141413;
-  --ink-faint: #141413;
-  --line: rgb(20 20 19 / 0.35);
+  --ink-soft: #4a4945;
+  --ink-faint: #62615b;
+  --line: #dedcd1;
   color: var(--ink);
-  background: var(--clay);
+  background: #faf9f5;
 }
-.start .btn:not(.is-quiet) { --btn-bg: #141413; --btn-fg: #faf9f5; }
-.start .btn:not(.is-quiet):hover { background: #30302e; }
 
 .stage, .interlude, .reveal, .start, .fireworks {
   position: fixed;
@@ -67,7 +66,7 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   display: flex; align-items: center; gap: 0.8vw;
   font-size: 2.3vh; color: var(--ink-soft);
 }
-.np-category .spark { width: 1.4vh; height: 1.4vh; background: #faf9f5; }
+.np-category .spark { width: 1.4vh; height: 1.4vh; }
 #np-table { font-weight: 600; margin-left: 1.2vw; }
 .np-author { font-size: 2.8vh; color: var(--ink-soft); }
 .np-count { font-size: 1.8vh; color: var(--ink-faint); margin-top: 0.6vh; }
@@ -81,7 +80,7 @@ body[data-mode='rotation'] .stage { visibility: visible; }
 }
 .progress span {
   display: block; height: 100%; width: 0;
-  background: #faf9f5;
+  background: var(--clay);
 }
 .scan { text-align: center; }
 .scan .qr { width: 16vh; margin: 0 auto; }
@@ -169,6 +168,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
   flex-direction: column;
   justify-content: center;
   padding: 0 10vw;
+  background: var(--paper);
 }
 body[data-mode='start'] .start { display: flex; }
 .start h1 { font-size: 6vh; }
