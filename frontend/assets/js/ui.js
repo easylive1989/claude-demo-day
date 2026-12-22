@@ -60,4 +60,30 @@ export function formatTime(iso) {
   return d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+/**
+ * Claude Artifact 只准 claude.ai 自己嵌入，放進 iframe 會是空白，要改用新分頁開。
+ * 例外：作者自己產生的嵌入連結（結尾是 /embed），可以照常嵌入。
+ */
+export function isArtifact(link) {
+  try {
+    const { hostname, pathname } = new URL(link);
+    return /^(www\.)?claude\.(ai|site)$/.test(hostname) && !/\/embed\/?$/.test(pathname);
+  } catch { return false; }
+}
+
+/** Clawd 舉手看煙火，給不能嵌入的作品當畫面。只有固定圖形，沒有使用者輸入。 */
+export function clawdScene() {
+  const rects = (color, list) => `<g fill="${color}">${list.map(([x, y, w, hh]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}"/>`).join('')}</g>`;
+  // 三發煙火：中心、半徑、顏色；每發八道，近中心的點小、外圈的點大
+  const bursts = [[30, 22, 15, '#d97757'], [92, 16, 12, '#827dbd'], [64, 9, 7, '#788c5d']].map(([cx, cy, r, color]) => rects(color,
+    Array.from({ length: 8 }, (_, i) => i * Math.PI / 4).flatMap((a) => [[0.5, 2], [1, 3]].map(([k, s]) => [
+      Math.round((cx + Math.cos(a) * r * k - s / 2) * 2) / 2, Math.round((cy + Math.sin(a) * r * k - s / 2) * 2) / 2, s, s]))));
+  const body = rects('#d97757', [[48, 48, 27, 18], [45, 40, 3, 14], [75, 40, 3, 14], [48, 66, 3, 6], [54, 66, 3, 6], [66, 66, 3, 6], [72, 66, 3, 6]]);
+  const eyes = rects('#141413', [[51, 54, 3, 3], [69, 54, 3, 3]]);
+  const span = document.createElement('span');
+  span.className = 'clawd-scene';
+  span.innerHTML = `<svg viewBox="10 -2 102 74" shape-rendering="crispEdges" aria-hidden="true">${bursts.join('')}${body}${eyes}</svg>`;
+  return span;
+}
+
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

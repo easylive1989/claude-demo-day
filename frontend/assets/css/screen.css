@@ -193,6 +193,18 @@ body.is-auto .start > * { visibility: hidden; } /* 自動開始：讀取時只�
 }
 .status-chip:empty { display: none; }
 
+/* Claude Artifact：Clawd 加上這件作品的 QR Code；右下角通用的 QR Code 先藏起來，免得掃錯 */
+.artifact-stage {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; gap: 9vw;
+  background: var(--paper);
+}
+.artifact-stage .clawd-scene svg { width: auto; height: 46vh; }
+.artifact-scan { text-align: center; }
+.artifact-scan .qr { width: 38vh; margin: 0 auto; }
+.artifact-scan p { margin: 2vh 0 0; font-size: 3vh; }
+.stage.is-artifact .scan { visibility: hidden; }
+
 /* 擋住滑鼠，避免點進作品後鍵盤失效 */
 .frame-shield { position: absolute; inset: 0; }
 .empty-stage {

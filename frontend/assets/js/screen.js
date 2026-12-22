@@ -1,6 +1,6 @@
 import { apiGet } from './api.js';
-import { SITE_BASE } from './config.js';
-import { h, categoryOf, qrSvg } from './ui.js';
+import { SITE_BASE, workUrl } from './config.js';
+import { h, categoryOf, qrSvg, isArtifact, clawdScene } from './ui.js';
 import { mountDisplayPicker, enterFullscreen } from './displays.js';
 import { FireworksStage, ClapDetector } from './fireworks.js';
 
@@ -118,7 +118,10 @@ function showWork(i) {
   $('np-author').textContent = w.author_name;
   $('np-count').textContent = `${idx + 1} / ${works.length}`;
 
-  const frame = h('iframe', {
+  // Claude Artifact 不能嵌入：改放這件作品的大 QR Code，讓大家用手機打開
+  const artifact = isArtifact(w.link_url);
+  document.querySelector('.stage').classList.toggle('is-artifact', artifact);
+  const frame = artifact ? artifactStage(w) : h('iframe', {
     src: w.link_url,
     title: w.title,
     tabindex: '-1',
@@ -138,6 +141,13 @@ function showWork(i) {
     }));
     timer = setTimeout(nextWork, WORK_SECONDS * 1000);
   }
+}
+
+function artifactStage(w) {
+  const qr = h('div', { class: 'qr' });
+  qr.innerHTML = qrSvg(workUrl(w.work_id));
+  return h('div', { class: 'artifact-stage' }, clawdScene(),
+    h('div', { class: 'artifact-scan' }, qr, h('p', {}, '用手機掃描，玩這件作品')));
 }
 
 function nextWork() {

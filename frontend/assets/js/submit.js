@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from './api.js';
 import { workUrl } from './config.js';
-import { qrSvg, toast } from './ui.js';
+import { qrSvg, toast, isArtifact } from './ui.js';
 
 const PROFILE_KEY = 'demoday.profile';
 const ATTEMPT_KEY = 'demoday.submitting';
@@ -57,6 +57,12 @@ for (const [key, f] of Object.entries(fields)) {
     if (f.el.getAttribute('aria-invalid') === 'true') setError(key, f.check(f.el.value.trim()));
   });
 }
+
+// 貼上 Artifact 連結時提醒先開分享，不然別人打不開
+const artifactNote = document.getElementById('artifact-note');
+const updateArtifactNote = () => { artifactNote.hidden = !isArtifact(form.link_url.value.trim()); };
+form.link_url.addEventListener('input', updateArtifactNote);
+updateArtifactNote();
 
 // 記住上次填的姓名與 Email，投第二件比較快
 try {
@@ -175,6 +181,7 @@ function showSuccess(result) {
 document.getElementById('again-btn').addEventListener('click', () => {
   form.title.value = '';
   form.link_url.value = '';
+  updateArtifactNote();
   document.getElementById('success-section').hidden = true;
   document.getElementById('form-section').hidden = false;
   form.title.focus();

@@ -1,5 +1,5 @@
 import { apiGet } from './api.js';
-import { h, categoryOf, toast, prefersReducedMotion } from './ui.js';
+import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene } from './ui.js';
 import { addPending, currentVotes, newVoteId } from './voter.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
@@ -24,10 +24,22 @@ function renderWork() {
     document.getElementById('table').textContent = work.demo_table;
     document.getElementById('table-wrap').hidden = false;
   }
-  document.getElementById('frame').src = work.link_url;
+  if (isArtifact(work.link_url)) showArtifact();
+  else document.getElementById('frame').src = work.link_url;
   document.getElementById('open-link').href = work.link_url;
   document.getElementById('work').hidden = false;
   loading.hidden = true;
+}
+
+/** Claude Artifact 不能嵌入，整塊換成一張可以點的卡片，在新分頁打開。 */
+function showArtifact() {
+  preview.classList.add('is-artifact');
+  preview.querySelector('.frame-wrap').replaceChildren(
+    h('a', { class: 'artifact-card', href: work.link_url, target: '_blank', rel: 'noopener noreferrer' },
+      clawdScene(),
+      h('strong', {}, '這件作品是 Claude Artifact'),
+      h('span', { class: 'btn' }, '開新分頁試玩'),
+      h('small', {}, '玩完回到這一頁投票')));
 }
 
 function renderDock() {

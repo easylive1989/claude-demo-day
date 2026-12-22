@@ -108,5 +108,6 @@ node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread
 
 - 作品牆未公開時，API 不給作品清單，主螢幕也不播作品；但單件作品的連結與 QR Code 仍可開啟。
 - 免登入投票以裝置識別（localStorage）防重複，換瀏覽器或無痕視窗可以多投。
-- 有些網站禁止被 iframe 嵌入，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
+- Claude Artifact 只准 claude.ai 嵌入：作品頁改成「開新分頁試玩」的卡片，主螢幕改放那件作品的大 QR Code。作者自己產生的 `/embed` 連結則照常嵌入。
+- 其他禁止被 iframe 嵌入的網站，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
 - 揭曉動畫是新寫的版本，沒有沿用 Build Day 的程式。
