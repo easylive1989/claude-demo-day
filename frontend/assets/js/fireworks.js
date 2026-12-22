@@ -145,6 +145,7 @@ export class ClapDetector {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
     this.audio = new (window.AudioContext || window.webkitAudioContext)();
+    this.audio.resume().catch(() => {}); // 自動開始時可能是暫停狀態
     const source = this.audio.createMediaStreamSource(stream);
     this.analyser = this.audio.createAnalyser();
     this.analyser.fftSize = 1024;

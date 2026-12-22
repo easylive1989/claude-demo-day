@@ -153,46 +153,64 @@ async function updateWork(workId, patch) {
   }
 }
 
-// 主螢幕開成獨立視窗：投到外接螢幕時，後台還留在筆電上。
-// 能偵測螢幕的瀏覽器（Chrome、Edge）先選螢幕再開；其他瀏覽器直接開。
+// 主螢幕：只有一個螢幕時，直接在這一頁全螢幕播放，按 Esc 回到後台。
+// 有外接螢幕時先選螢幕；選外接的會另開視窗，後台才能留在筆電上操作。
 let displays = null; // ScreenDetails，插拔螢幕時會自動更新
+let screenWin = null;
 
-function openScreen(display) {
+async function playHere() {
+  const frame = h('iframe', { class: 'screen-frame', src: $('open-screen').href, title: '主螢幕', allow: 'autoplay; microphone; fullscreen' });
+  frame.addEventListener('load', () => frame.contentWindow.focus()); // 讓空白鍵等按鍵直接有作用
+  const leave = () => {
+    if (document.fullscreenElement === frame) return;
+    document.removeEventListener('fullscreenchange', leave);
+    frame.remove();
+  };
+  // 主螢幕裡按 F 或 Esc 時會送來這個事件
+  frame.addEventListener('leave-screen', () => {
+    if (document.fullscreenElement) document.exitFullscreen(); else leave();
+  });
+  $('screen-dialog').close();
+  document.body.append(frame);
+  document.addEventListener('fullscreenchange', leave);
+  try {
+    await frame.requestFullscreen();
+  } catch {
+    leave();
+    toast('瀏覽器沒有允許全螢幕，請再按一次「開主螢幕」', 'error');
+  }
+}
+
+function openWindow(display) {
+  // 瀏覽器不准新視窗自己全螢幕，所以先鋪滿那個螢幕，在上面按一次「開始輪播」才全螢幕
   const url = new URL($('open-screen').href);
-  let box = { width: 1100, height: 720 };
-  if (display) {
-    url.searchParams.set('display', displayKey(display));
-    box = { left: display.availLeft, top: display.availTop, width: display.availWidth, height: display.availHeight };
-  }
-  const features = Object.entries(box).map(([k, v]) => `${k}=${v}`).join(',');
-  const win = window.open(url, 'demoday-screen', `popup,${features}`);
-  if (win) {
-    // 視窗已經開著時，上面的位置不會生效，要自己搬過去
-    if (display) { win.moveTo(box.left, box.top); win.resizeTo(box.width, box.height); }
-    win.focus();
-    $('screen-dialog').close();
-  } else if ($('screen-dialog').open) {
-    toast('瀏覽器擋下了新視窗，請允許這個網站開啟彈出式視窗', 'error');
-  }
-  return win;
+  url.searchParams.set('display', displayKey(display));
+  const features = `popup,left=${display.availLeft},top=${display.availTop},width=${display.availWidth},height=${display.availHeight}`;
+  screenWin?.close();
+  screenWin = window.open(url, '_blank', features);
+  if (screenWin) $('screen-dialog').close();
+  else toast('瀏覽器擋下了新視窗，請允許這個網站開啟彈出式視窗', 'error');
 }
 
 function renderScreenOptions() {
-  const { screens } = displays;
+  const { screens, currentScreen } = displays;
   $('screen-hint').textContent = screens.length > 1
-    ? '選好後，到那個螢幕按「開始輪播」就會全螢幕播放。'
-    : '目前只偵測到一個螢幕。接上外接螢幕後，在系統的顯示器設定選「延伸」，不要用「鏡像」，這裡會自動更新。';
-  $('screen-options').replaceChildren(...screens.map((s, i) => h('button', {
-    class: `btn${s.isInternal ? ' is-quiet' : ''}`, type: 'button', onclick: () => openScreen(s),
-  }, describe(s, i))));
+    ? '選其他螢幕：到那個螢幕按一次「開始輪播」就會全螢幕，後台留在這裡。選目前的螢幕：直接全螢幕，按 Esc 回到後台。'
+    : '目前只偵測到一個螢幕。按 Esc 可以回到後台。';
+  $('screen-options').replaceChildren(...screens.map((s, i) => {
+    const here = s === currentScreen;
+    return h('button', {
+      class: `btn${here && screens.length > 1 ? ' is-quiet' : ''}`,
+      type: 'button',
+      onclick: () => (here ? playHere() : openWindow(s)),
+    }, `${describe(s, i)}${here ? '・目前這個' : ''}`);
+  }));
 }
 
 $('open-screen').addEventListener('click', async (e) => {
-  if (!window.getScreenDetails) {
-    if (openScreen()) e.preventDefault();
-    return;
-  }
+  if (!document.documentElement.requestFullscreen) return; // 不支援全螢幕就照一般連結開新分頁
   e.preventDefault();
+  if (!window.screen.isExtended || !window.getScreenDetails) { playHere(); return; }
   $('screen-options').replaceChildren();
   $('screen-hint').textContent = '正在偵測螢幕…瀏覽器詢問「管理視窗」權限時，請按允許。';
   $('screen-dialog').showModal();
@@ -200,11 +218,12 @@ $('open-screen').addEventListener('click', async (e) => {
     if (!displays) {
       displays = await window.getScreenDetails();
       displays.addEventListener('screenschange', renderScreenOptions);
+      displays.addEventListener('currentscreenchange', renderScreenOptions);
     }
     renderScreenOptions();
   } catch {
-    $('screen-hint').textContent = '沒有取得「管理視窗」權限，不能指定螢幕。請點網址列左邊的圖示允許「視窗管理」後重新整理，或直接開啟，再把視窗拖到外接螢幕。';
-    $('screen-options').replaceChildren(h('button', { class: 'btn', type: 'button', onclick: () => openScreen() }, '直接開啟'));
+    $('screen-hint').textContent = '沒有取得「管理視窗」權限，不能指定螢幕。請點網址列左邊的圖示允許「視窗管理」後重新整理；或把這個視窗拖到外接螢幕，再按下面的按鈕。';
+    $('screen-options').replaceChildren(h('button', { class: 'btn', type: 'button', onclick: playHere }, '在目前的螢幕全螢幕播放'));
   }
 });
 $('screen-cancel').addEventListener('click', () => $('screen-dialog').close());

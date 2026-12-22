@@ -248,9 +248,12 @@ function nextRevealStep() {
 
 // ---------- 操作 ----------
 
+// 從後台直接全螢幕時，主螢幕是後台頁面裡的一個 iframe，全螢幕由外層控制
+const embedded = window.parent !== window;
+
 async function begin() {
   // 不等全螢幕完成：有些環境的 Promise 永遠不會結束
-  if (!document.fullscreenElement) enterFullscreen();
+  if (!embedded && !document.fullscreenElement) enterFullscreen();
   // 麥克風在背景啟動，不讓權限視窗卡住輪播
   const detector = new ClapDetector({
     onClap,
@@ -266,13 +269,18 @@ async function begin() {
 
 $('start-btn').addEventListener('click', begin);
 mountDisplayPicker($('display-picker'));
+// 後台已經全螢幕了，不用再按「開始輪播」
+if (embedded) { body.classList.add('is-auto'); begin(); }
 
 document.addEventListener('keydown', (e) => {
   const mode = body.dataset.mode;
-  if (mode === 'start') return;
   const key = e.key.toLowerCase();
+  if (embedded && key === 'escape') window.frameElement.dispatchEvent(new Event('leave-screen'));
+  if (mode === 'start') return;
   if (key === 'f') {
-    if (document.fullscreenElement) document.exitFullscreen(); else enterFullscreen();
+    if (embedded) window.frameElement.dispatchEvent(new Event('leave-screen'));
+    else if (document.fullscreenElement) document.exitFullscreen();
+    else enterFullscreen();
   } else if (mode === 'reveal') {
     if (key === ' ' || key === 'arrowright' || key === 'enter') { e.preventDefault(); nextRevealStep(); }
   } else if (key === ' ' || key === 'arrowright') {
