@@ -48,15 +48,16 @@ class Table_ {
     });
   }
 
-  /** 清空資料列並整批寫入。 */
+  /** 整批換成新資料。先覆寫再清掉多的列，同時在讀的人才不會讀到空名單。 */
   replaceAll(rows) {
     const last = this.sheet.getLastRow();
-    if (last >= 2) {
-      this.sheet.getRange(2, 1, last - 1, this.headers.length).clearContent();
-    }
     if (rows.length) {
       const values = rows.map((obj) => this.headers.map((h) => safeCell_(obj[h])));
       this.sheet.getRange(2, 1, values.length, this.headers.length).setValues(values);
+    }
+    const extra = last - 1 - rows.length;
+    if (extra > 0) {
+      this.sheet.getRange(rows.length + 2, 1, extra, this.headers.length).clearContent();
     }
   }
 }

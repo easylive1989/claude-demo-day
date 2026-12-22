@@ -7,11 +7,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request(url, init, { retries = 1 } = {}) {
+async function request(url, init, { retries = 1, timeout = 0 } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(url, timeout ? { ...init, signal: AbortSignal.timeout(timeout) } : init);
       if (!res.ok) throw new ApiError('NETWORK', `連線失敗（HTTP ${res.status}）`);
       const json = await res.json();
       if (json.ok) return json.data;
@@ -39,12 +39,13 @@ export function apiGet(action, params = {}) {
  * Apps Script 不支援 CORS preflight，所以用 text/plain 送 JSON。
  * 寫入動作預設不自動重送，避免重複寫入（投票有 vote_id，可以安全重送）。
  * keepalive：離開頁面後瀏覽器仍會把請求送完。
+ * timeout：超過幾毫秒沒有回應就當成連線失敗（後端可能仍在處理）。
  */
-export function apiPost(body, { retries = 0, keepalive = false } = {}) {
+export function apiPost(body, { retries = 0, keepalive = false, timeout = 0 } = {}) {
   return request(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(body),
     keepalive,
-  }, { retries });
+  }, { retries, timeout });
 }

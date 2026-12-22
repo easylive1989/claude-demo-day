@@ -3,9 +3,13 @@ import { workUrl } from './config.js';
 import { qrSvg, toast } from './ui.js';
 
 const PROFILE_KEY = 'demoday.profile';
+const ATTEMPT_KEY = 'demoday.submitting';
+const REPLY_TIMEOUT = 20000; // 一次最多等多久，超過就重送
+const GIVE_UP_AFTER = 5 * 60000; // Apps Script 卡住的執行最長 6 分鐘，多半在這之前會恢復
 const form = document.getElementById('submit-form');
 const btn = document.getElementById('submit-btn');
 const formError = document.getElementById('form-error');
+const queueNote = document.getElementById('queue-note');
 
 let rejectedEmail = ''; // 後端說不在 Luma 名單的 Email；改掉之前錯誤要一直留著
 let rejectedMessage = '';
@@ -72,6 +76,41 @@ apiGet('state').then((state) => {
   if (!state.submission_open) showClosed(`投稿已截止。${state.wall_open ? '你還是可以到作品牆試玩和投票。' : ''}`);
 }).catch(() => { /* 讀不到狀態時仍允許送出，由後端把關 */ });
 
+/**
+ * 同樣的內容重送時沿用同一個編號，後端才知道是同一件，不會寫兩次。
+ * 存在瀏覽器裡，重新整理後再送也算同一件；投稿成功就清掉。
+ */
+function submitIdFor(payload) {
+  const content = JSON.stringify(payload);
+  try {
+    const saved = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || 'null');
+    if (saved && saved.content === content) return saved.id;
+  } catch { /* ignore */ }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ id, content })); } catch { /* ignore */ }
+  return id;
+}
+
+/** 後端忙碌或沒有回應時自動重送，直到成功、被拒絕或等太久。 */
+async function sendUntilDone(payload) {
+  const body = { ...payload, submit_id: submitIdFor(payload) };
+  const deadline = Date.now() + GIVE_UP_AFTER;
+  for (;;) {
+    try {
+      return await apiPost(body, { timeout: REPLY_TIMEOUT });
+    } catch (err) {
+      if (err.code !== 'BUSY' && err.code !== 'NETWORK') throw err;
+      if (!navigator.onLine) throw err;
+      if (Date.now() > deadline) {
+        err.message = '等了 5 分鐘還是送不出去。你填的內容都還在，請稍後再按一次「送出作品」，不會重複投稿。';
+        throw err;
+      }
+      queueNote.hidden = false;
+      await new Promise((r) => setTimeout(r, 2000 + Math.random() * 2000));
+    }
+  }
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   formError.hidden = true;
@@ -88,11 +127,18 @@ form.addEventListener('submit', async (event) => {
   };
   btn.disabled = true;
   btn.textContent = '送出中…';
+  // 送出期間鎖住欄位，避免等待時改了內容、送出的卻是舊的
+  const controls = [...form.elements].filter((el) => el !== btn && !el.disabled);
+  for (const el of controls) el.disabled = true;
   try {
-    const result = await apiPost(payload);
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: payload.name, email: payload.email }));
+    const result = await sendUntilDone(payload);
+    try {
+      localStorage.removeItem(ATTEMPT_KEY);
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: payload.name, email: payload.email }));
+    } catch { /* ignore */ }
     showSuccess(result);
   } catch (err) {
+    for (const el of controls) el.disabled = false; // 先解鎖才能把焦點移到出錯的欄位
     if (err.code === 'SUBMISSION_CLOSED') {
       showClosed('投稿已截止。');
     } else if (err.code === 'NOT_REGISTERED') {
@@ -106,6 +152,8 @@ form.addEventListener('submit', async (event) => {
       formError.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   } finally {
+    for (const el of controls) el.disabled = false;
+    queueNote.hidden = true;
     btn.disabled = false;
     btn.textContent = '送出作品';
   }

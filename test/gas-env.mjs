@@ -108,6 +108,7 @@ export function createGasEnv(opts = {}) {
 
   const cache = new Map();
   const counters = { lockAcquired: 0, flushed: 0 };
+  const lock = { busy: false, held: false, waitMs: 0, onAcquire: null }; // 測試用：busy 代表鎖被別人佔住
 
   const context = {
     console,
@@ -132,9 +133,16 @@ export function createGasEnv(opts = {}) {
     },
     LockService: {
       getScriptLock: () => ({
-        tryLock: () => { counters.lockAcquired++; return true; },
+        tryLock: (ms) => {
+          lock.waitMs = ms;
+          if (lock.busy) return false;
+          counters.lockAcquired++;
+          lock.held = true;
+          if (lock.onAcquire) lock.onAcquire();
+          return true;
+        },
         waitLock: () => { counters.lockAcquired++; },
-        releaseLock: () => {},
+        releaseLock: () => { lock.held = false; },
       }),
     },
     ContentService: {
@@ -159,6 +167,7 @@ export function createGasEnv(opts = {}) {
     sheets,
     state,
     counters,
+    lock,
     clearCache: () => cache.clear(),
     setNow: (iso) => { context.now_ = () => new Date(iso); },
     get: (params) => parse(context.doGet({ parameter: params })),

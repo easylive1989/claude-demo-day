@@ -17,9 +17,12 @@ function newId_(prefix) {
   return prefix + '_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
 }
 
-function withLock_(fn) {
+// 投稿頁會自動重試，所以不必在後端久等（同時執行數也有上限）
+const SUBMIT_LOCK_MS = 8000;
+
+function withLock_(fn, waitMs) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(25000)) {
+  if (!lock.tryLock(waitMs || 25000)) {
     throw new AppError_('BUSY', '系統忙碌中，請稍後再試一次');
   }
   try {
@@ -165,6 +168,12 @@ function optionalCategory_(value) {
 
 // ---------- 投稿 ----------
 
+function requireSubmitId_(value) {
+  const id = String(value || '');
+  if (!/^[0-9a-f]{12}$/.test(id)) throw new AppError_('VALIDATION', '投稿編號無效，請重新整理頁面');
+  return id;
+}
+
 function submitWork_(body) {
   const title = requireText_(body.title, '作品名稱', LIMITS.title);
   const name = requireText_(body.name, '姓名／暱稱', LIMITS.name);
@@ -172,35 +181,55 @@ function submitWork_(body) {
   const linkUrl = requireUrl_(body.link_url);
   const category = optionalCategory_(body.category);
 
+  const workId = body.submit_id ? 'w_' + requireSubmitId_(body.submit_id) : newId_('w');
+  const result = (w) => ({ work_id: w.work_id, title: w.title, link_url: w.link_url });
+
+  // 試算表偶爾會慢到好幾分鐘，所以能先查的都在鎖外查完，不要讓一個人卡住所有人
   const config = readConfig_();
+  const submitters = openTable_(SHEETS.SUBMITTERS);
+  const works = openTable_(SHEETS.WORKS);
+  const findSubmitter = () => submitters.all().find((s) => String(s.email).toLowerCase() === email);
+  let submitter = findSubmitter();
+
+  /** 前端重送同一個編號時，回傳已經寫入的那件，不再寫一次。 */
+  const findLanded = (rows) => {
+    const landed = rows.find((w) => w.work_id === workId);
+    if (landed && (!submitter || landed.submitter_id !== submitter.submitter_id)) {
+      throw new AppError_('VALIDATION', '投稿編號無效，請重新整理頁面');
+    }
+    return landed;
+  };
+
   if (!isSubmissionOpen_(config)) {
+    const landed = body.submit_id && findLanded(works.all());
+    if (landed) return result(landed);
     throw new AppError_('SUBMISSION_CLOSED', '投稿已截止');
+  }
+  if (config.luma_check) {
+    const registered = openTable_(SHEETS.LUMA).all()
+      .some((r) => String(r.email).trim().toLowerCase() === email);
+    if (!registered) {
+      throw new AppError_('NOT_REGISTERED', '這個 Email 不在 Luma 報名名單中，僅限已報名者投稿');
+    }
   }
 
   return withLock_(() => {
-    if (config.luma_check) {
-      const registered = openTable_(SHEETS.LUMA).all()
-        .some((r) => String(r.email).trim().toLowerCase() === email);
-      if (!registered) {
-        throw new AppError_('NOT_REGISTERED', '這個 Email 不在 Luma 報名名單中，僅限已報名者投稿');
-      }
-    }
+    if (!submitter) submitter = findSubmitter(); // 等鎖的時候，同一人可能剛好寫入了
+    const rows = works.all();
+    const landed = findLanded(rows);
+    if (landed) return result(landed);
 
-    const submitters = openTable_(SHEETS.SUBMITTERS);
-    let submitter = submitters.all().find((s) => String(s.email).toLowerCase() === email);
     if (!submitter) {
       submitter = { submitter_id: newId_('s'), name: name, email: email, created_at: now_().toISOString() };
       submitters.append(submitter);
     }
-
-    const works = openTable_(SHEETS.WORKS);
-    const count = works.all().filter((w) => w.submitter_id === submitter.submitter_id).length;
+    const count = rows.filter((w) => w.submitter_id === submitter.submitter_id).length;
     if (count >= config.max_works_per_submitter) {
       throw new AppError_('LIMIT_REACHED', '每人最多投稿 ' + config.max_works_per_submitter + ' 件作品，你已達上限');
     }
 
     const work = {
-      work_id: newId_('w'),
+      work_id: workId,
       submitter_id: submitter.submitter_id,
       title: title,
       author_name: name,
@@ -213,9 +242,10 @@ function submitWork_(body) {
       submitted_at: now_().toISOString(),
     };
     works.append(work);
+    SpreadsheetApp.flush(); // 放鎖前確定寫進去，下一個人才讀得到
     invalidateWorks_();
-    return { work_id: work.work_id, title: work.title, link_url: work.link_url };
-  });
+    return result(work);
+  }, SUBMIT_LOCK_MS);
 }
 
 // ---------- 投票 ----------
@@ -422,11 +452,12 @@ function adminUpdateWork_(body) {
   if ('is_sample' in patch) clean.is_sample = toBool_(patch.is_sample);
   if ('bonus' in patch) clean.bonus = toBool_(patch.bonus);
 
+  const table = openTable_(SHEETS.WORKS);
   return withLock_(() => {
-    const table = openTable_(SHEETS.WORKS);
     const row = table.all().find((w) => w.work_id === body.work_id);
     if (!row) throw new AppError_('NOT_FOUND', '找不到這件作品');
     table.update(row._row, clean);
+    SpreadsheetApp.flush();
     invalidateWorks_();
     return { work_id: body.work_id };
   });
@@ -447,8 +478,10 @@ function adminAddWork_(body) {
     bonus: false,
     submitted_at: now_().toISOString(),
   };
+  const table = openTable_(SHEETS.WORKS);
   return withLock_(() => {
-    openTable_(SHEETS.WORKS).append(work);
+    table.append(work);
+    SpreadsheetApp.flush();
     invalidateWorks_();
     return { work_id: work.work_id };
   });
@@ -463,8 +496,10 @@ function adminImportLuma_(body) {
     seen[email] = true;
     rows.push({ email: email, name: String(e.name || '').trim().slice(0, 60) });
   });
+  const table = openTable_(SHEETS.LUMA);
   return withLock_(() => {
-    openTable_(SHEETS.LUMA).replaceAll(rows);
+    table.replaceAll(rows);
+    SpreadsheetApp.flush();
     return { count: rows.length };
   });
 }

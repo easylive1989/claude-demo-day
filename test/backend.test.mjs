@@ -123,6 +123,70 @@ describe('投稿', () => {
     assert.equal(env.get({ action: 'works' }).data[0].title, '=HYPERLINK("x")');
   });
 
+  describe('鎖與重送', () => {
+    const ID = 'abcdef012345';
+    const works = () => env.get({ action: 'works' }).data;
+
+    test('鎖被佔住時回 BUSY、不寫入，而且不久等', () => {
+      env.lock.busy = true;
+      assert.equal(submit(env, { submit_id: ID }).error, 'BUSY');
+      assert.ok(env.lock.waitMs <= 8000);
+      env.lock.busy = false;
+      assert.equal(works().length, 0);
+      assert.equal(submit(env, { submit_id: ID }).ok, true);
+      assert.equal(works().length, 1);
+    });
+
+    test('未報名者不用排隊就會被拒絕', () => {
+      env.lock.busy = true;
+      assert.equal(submit(env, { email: 'x@example.com' }).error, 'NOT_REGISTERED');
+    });
+
+    test('Luma 名單與開啟試算表都不佔鎖，放鎖前有 flush', () => {
+      const during = [];
+      const luma = env.sheets.LumaList;
+      const read = luma.getRange.bind(luma);
+      luma.getRange = (...a) => { during.push(env.lock.held); return read(...a); };
+      const flushed = env.counters.flushed;
+      assert.equal(submit(env).ok, true);
+      assert.ok(during.length && during.every((held) => !held));
+      assert.equal(env.counters.flushed, flushed + 1);
+    });
+
+    test('同一個編號重送只寫一件，並回同一件作品', () => {
+      const first = submit(env, { submit_id: ID });
+      const again = submit(env, { submit_id: ID });
+      assert.deepEqual(again, first);
+      assert.equal(works().length, 1);
+      assert.equal(submit(env, { submit_id: '0123456789ab' }).ok, true, '重送不佔件數');
+    });
+
+    test('截止後重送已寫入的作品仍回成功', () => {
+      const first = submit(env, { submit_id: ID });
+      env.setNow(AFTER_DEADLINE);
+      assert.deepEqual(submit(env, { submit_id: ID }), first);
+      assert.equal(submit(env, { submit_id: '0123456789ab' }).error, 'SUBMISSION_CLOSED');
+    });
+
+    test('等鎖時同一人剛好寫入，不會重複建立投稿者或超過件數', () => {
+      env.lock.onAcquire = () => {
+        env.lock.onAcquire = null;
+        submit(env, { title: '一' });
+        submit(env, { title: '二' });
+      };
+      assert.equal(submit(env, { title: '三' }).error, 'LIMIT_REACHED');
+      assert.equal(works().length, 2);
+      assert.equal(env.sheets.Submitters.getLastRow(), 2);
+    });
+
+    test('別人的編號或格式錯誤會被拒絕', () => {
+      submit(env, { submit_id: ID });
+      assert.equal(submit(env, { submit_id: ID, email: 'b@example.com' }).error, 'VALIDATION');
+      assert.equal(submit(env, { submit_id: 'nope' }).error, 'VALIDATION');
+      assert.equal(works().length, 1);
+    });
+  });
+
   test('寫入時有取鎖', () => {
     const before = env.counters.lockAcquired;
     submit(env);
