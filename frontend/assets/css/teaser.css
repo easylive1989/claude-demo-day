@@ -23,3 +23,7 @@
 @keyframes recoil { 25% { transform: scale(1.06, 0.86); } 60% { transform: scale(0.98, 1.04); } }
 @keyframes ember { 50% { transform: scale(0.5); opacity: 0.45; } }
 @keyframes blink { 60% { opacity: 0.15; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .teaser-scene * { animation: none !important; }
+}

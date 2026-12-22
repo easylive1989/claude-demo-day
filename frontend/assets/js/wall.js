@@ -5,6 +5,7 @@ import { mountTeaser } from './teaser.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
 const list = document.getElementById('works');
+const loader = document.getElementById('loader');
 const loading = document.getElementById('loading');
 const filters = document.getElementById('filters');
 
@@ -94,11 +95,13 @@ async function refresh() {
     const [nextWorks, nextState] = await Promise.all([fetchWorks(), apiGet('state')]);
     works = nextWorks;
     state = nextState;
-    loading.hidden = true;
+    loader.hidden = true;
     renderStatus();
     renderWorks();
   } catch (err) {
+    // 平常只看 Clawd 搬煙火；連不上時才補一行原因
     loading.textContent = `${err.message}（會自動重試）`;
+    loading.hidden = false;
   }
 }
 

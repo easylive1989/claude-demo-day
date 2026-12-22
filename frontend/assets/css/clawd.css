@@ -1,0 +1,61 @@
+/* 載入中：Clawd 把煙火筒扛到右邊，放好後升空一發，再走回去搬下一支。
+ * 一輪 5 秒；沒有動畫時（減少動態效果）停在扛到一半的樣子。
+ */
+.loader { padding: 2.5rem 0; }
+.loader .loading { padding: 0; margin: 1rem 0 0; }
+.clawd { display: block; width: min(100%, 460px); height: auto; overflow: visible; }
+.clawd * { --t: 5s; }
+
+.clawd-walker { transform: translateX(45px); animation: clawd-walk var(--t) linear infinite; }
+.clawd-load { transform: translate(78px, -24px); animation: clawd-load var(--t) linear infinite; }
+.clawd-body { animation: clawd-bob 0.36s steps(1) infinite; }
+.clawd-leg-a { animation: clawd-step 0.36s steps(1) infinite; }
+.clawd-leg-b { animation: clawd-step 0.36s steps(1) -0.18s infinite; }
+.clawd-arms-up, .clawd-eyes { animation: clawd-carrying var(--t) steps(1) infinite; }
+.clawd-arms-down, .clawd-smile { opacity: 0; animation: clawd-free var(--t) steps(1) infinite; }
+.clawd-sweat { animation: clawd-carrying var(--t) steps(1) infinite; }
+.clawd-sweat rect { animation: clawd-drip 0.9s steps(4) infinite; }
+.clawd-sweat rect + rect { animation-delay: -0.45s; }
+.clawd-rocket { opacity: 0; animation: clawd-rocket var(--t) linear infinite; }
+.clawd-burst { opacity: 0; transform-origin: 170.5px 12px; animation: clawd-burst var(--t) ease-out infinite; }
+
+@keyframes clawd-walk {
+  0%, 10% { transform: translateX(0); }
+  46%, 56% { transform: translateX(90px); }
+  92%, 100% { transform: translateX(0); }
+}
+@keyframes clawd-load {
+  0%, 2% { transform: translate(0, 0); opacity: 1; }
+  6% { transform: translate(0, -26px); }
+  10% { transform: translate(33px, -24px); }
+  46% { transform: translate(123px, -24px); }
+  50% { transform: translate(156px, -26px); }
+  54%, 91% { transform: translate(156px, 0); opacity: 1; }
+  95% { transform: translate(156px, 0); opacity: 0; }
+  95.1% { transform: translate(0, 0); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes clawd-bob { 50% { transform: translateY(1px); } }
+@keyframes clawd-step { 50% { transform: translateY(-3px); } }
+@keyframes clawd-carrying { 0%, 100% { opacity: 1; } 53%, 97% { opacity: 0; } }
+@keyframes clawd-free { 0%, 100% { opacity: 0; } 53%, 97% { opacity: 1; } }
+@keyframes clawd-drip {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(var(--dx), 9px); opacity: 0; }
+}
+@keyframes clawd-rocket {
+  0%, 62% { transform: translateY(42px); opacity: 0; }
+  62.1% { transform: translateY(42px); opacity: 1; }
+  72% { transform: translateY(0); opacity: 1; }
+  72.1%, 100% { transform: translateY(0); opacity: 0; }
+}
+@keyframes clawd-burst {
+  0%, 72% { transform: scale(0.1); opacity: 0; }
+  72.1% { transform: scale(0.1); opacity: 1; }
+  79% { transform: scale(1); opacity: 1; }
+  87%, 100% { transform: scale(1.1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clawd * { animation: none !important; }
+}
