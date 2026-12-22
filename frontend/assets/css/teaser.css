@@ -1,0 +1,25 @@
+/* 作品牆未公開時的插圖與說明 */
+.teaser { margin-top: 1.4rem; }
+.teaser-scene {
+  position: relative;
+  height: clamp(300px, 46vh, 460px);
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: linear-gradient(#1f1e1d 35%, #57372a);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.teaser-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.teaser-text { margin-top: 1.4rem; }
+.teaser-text p { margin: 0.5rem 0 0; color: var(--ink-soft); max-width: 34em; }
+.teaser-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.2rem; }
+
+.tube { transform-box: fill-box; transform-origin: 50% 100%; }
+.tube.is-firing { animation: recoil 0.45s ease-out; }
+.ember { transform-box: fill-box; transform-origin: center; animation: ember 1.9s ease-in-out infinite; }
+.blink { animation: blink 7s steps(1) infinite; }
+@keyframes recoil { 25% { transform: scale(1.06, 0.86); } 60% { transform: scale(0.98, 1.04); } }
+@keyframes ember { 50% { transform: scale(0.5); opacity: 0.45; } }
+@keyframes blink { 60% { opacity: 0.15; } }

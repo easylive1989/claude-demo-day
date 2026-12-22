@@ -1,6 +1,7 @@
 import { apiGet } from './api.js';
 import { h, categoryOf, toast } from './ui.js';
 import { currentVotes } from './voter.js';
+import { mountTeaser } from './teaser.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
 const list = document.getElementById('works');
@@ -9,6 +10,7 @@ const filters = document.getElementById('filters');
 
 let works = []; // null 代表作品牆還沒公開
 let state = null;
+let teaser = null;
 
 function votingText(s) {
   if (s.reveal_triggered) return ['結果已揭曉', 'is-off'];
@@ -24,20 +26,30 @@ function renderStatus() {
   pill.className = `pill ${cls}`;
   const { remaining } = currentVotes(state.votes_per_voter);
   document.getElementById('my-votes').textContent = state.voting_open ? `你還有 ${remaining} 票` : '';
-  document.getElementById('submit-link').hidden = !state.submission_open;
+  document.getElementById('submit-link').hidden = !state.submission_open || !works;
 }
 
-function renderClosed() {
-  document.getElementById('count').textContent = '';
-  list.replaceChildren(h('li', { class: 'empty' },
-    '作品牆還沒公開，公開後所有作品會列在這裡。',
-    ...(state.submission_open ? ['想參加的話，', h('a', { href: 'submit.html' }, '現在就能投稿'), '。'] : [])));
+/** 未公開時改放插圖；每 30 秒會重新整理，所以只掛載一次。 */
+function renderTeaser(closed) {
+  document.getElementById('teaser').hidden = !closed;
+  document.getElementById('status-line').hidden = closed;
+  if (closed) {
+    document.getElementById('teaser-submit').hidden = !state.submission_open;
+    if (!teaser) {
+      teaser = mountTeaser(document.getElementById('teaser-scene'));
+      document.getElementById('teaser-launch').hidden = !teaser.canLaunch;
+    }
+  } else if (teaser) {
+    teaser.destroy();
+    teaser = null;
+  }
 }
 
 function renderWorks() {
   document.getElementById('lede').hidden = !works;
   filters.hidden = !works;
-  if (!works) { renderClosed(); return; }
+  renderTeaser(!works);
+  if (!works) { list.replaceChildren(); return; }
   const filter = filters.querySelector('input:checked').value;
   const voted = new Set(currentVotes().voted);
   const shown = works.filter((w) => !filter || w.category === filter);
@@ -91,6 +103,7 @@ async function refresh() {
 }
 
 filters.addEventListener('change', renderWorks);
+document.getElementById('teaser-launch').addEventListener('click', () => teaser?.launch());
 refresh();
 // 上次沒送完的票，打開作品牆時補送
 votes.addEventListener('change', () => { if (state) { renderStatus(); renderWorks(); } });

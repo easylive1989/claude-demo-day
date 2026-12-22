@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#faf9f5">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/teaser.css">
   <script type="module" src="assets/js/wall.js"></script>
 </head>
 <body>
@@ -18,7 +19,19 @@
 
   <main>
     <h1>綻放你 2026 年最絢爛的煙火</h1>
-    <p class="lede" id="lede">點開作品就能試玩，喜歡就投一票。每人 5 票，同一件作品只能投一次。</p>
+    <p class="lede" id="lede" hidden>點開作品就能試玩，喜歡就投一票。每人 5 票，同一件作品只能投一次。</p>
+
+    <section class="teaser" id="teaser" aria-labelledby="teaser-h" hidden>
+      <div class="teaser-scene" id="teaser-scene"></div>
+      <div class="teaser-text">
+        <h2 id="teaser-h">作品牆還沒公開</h2>
+        <p>大家的作品都在發射筒裡，等著升空。公開後會直接出現在這一頁，到時就能試玩和投票。</p>
+        <div class="teaser-actions">
+          <a class="btn" href="submit.html" id="teaser-submit">投稿我的作品</a>
+          <button class="btn is-quiet" type="button" id="teaser-launch">先試放一發</button>
+        </div>
+      </div>
+    </section>
 
     <div class="status-line" id="status-line" aria-live="polite">
       <span class="pill" id="voting-pill">讀取中</span>
