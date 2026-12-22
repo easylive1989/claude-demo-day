@@ -23,8 +23,19 @@ function showLogin(message) {
 
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '登入中…';
+  $('login-error').hidden = true;
   password = $('password').value;
-  await load(true);
+  try {
+    await load(true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 });
 
 $('logout').addEventListener('click', () => {

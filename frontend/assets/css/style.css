@@ -492,6 +492,7 @@ body.is-locked { overflow: hidden; }
 /* 手機上篩選按鈕縮小、排進一行；放不下就換行，不做橫向捲動（會連帶拉動整頁） */
 @media (max-width: 759px) {
   #filters { gap: 0.4rem; }
+  #count { width: 100%; } /* 固定自成一行，切換分類時按鈕才不會上下跳 */
   #filters .choice { padding: 0.55em 0.75em; gap: 0.4em; font-size: 0.8125rem; min-height: 40px; }
   #filters .spark { width: 0.5rem; height: 0.5rem; }
 }

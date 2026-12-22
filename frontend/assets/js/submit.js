@@ -7,12 +7,16 @@ const form = document.getElementById('submit-form');
 const btn = document.getElementById('submit-btn');
 const formError = document.getElementById('form-error');
 
+let rejectedEmail = ''; // 後端說不在 Luma 名單的 Email；改掉之前錯誤要一直留著
+let rejectedMessage = '';
+
 const fields = {
   title: { el: form.title, check: (v) => (!v ? '請填寫作品名稱' : '') },
   name: { el: form.name, check: (v) => (!v ? '請填寫姓名或暱稱' : '') },
   email: {
     el: form.email,
-    check: (v) => (!v ? '請填寫 Email' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Email 格式不正確'),
+    check: (v) => (!v ? '請填寫 Email' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? (v.toLowerCase() === rejectedEmail ? rejectedMessage : '')
+      : 'Email 格式不正確'),
   },
   link_url: {
     el: form.link_url,
@@ -39,8 +43,14 @@ function validate() {
 }
 
 for (const [key, f] of Object.entries(fields)) {
+  const described = f.el.getAttribute('aria-describedby');
+  f.el.setAttribute('aria-describedby', [described, `${key}-error`].filter(Boolean).join(' '));
   f.el.addEventListener('blur', () => {
     if (f.el.value.trim()) setError(key, f.check(f.el.value.trim()));
+  });
+  // 已經標錯的欄位邊打邊檢查，改對了立刻清掉；還沒標錯的不打擾
+  f.el.addEventListener('input', () => {
+    if (f.el.getAttribute('aria-invalid') === 'true') setError(key, f.check(f.el.value.trim()));
   });
 }
 
@@ -65,6 +75,7 @@ apiGet('state').then((state) => {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   formError.hidden = true;
+  rejectedEmail = ''; // 名單可能剛補上，同一個 Email 允許再送
   if (!validate()) return;
 
   const payload = {
@@ -84,6 +95,11 @@ form.addEventListener('submit', async (event) => {
   } catch (err) {
     if (err.code === 'SUBMISSION_CLOSED') {
       showClosed('投稿已截止。');
+    } else if (err.code === 'NOT_REGISTERED') {
+      rejectedEmail = payload.email.toLowerCase();
+      rejectedMessage = err.message;
+      setError('email', fields.email.check(form.email.value.trim()));
+      form.email.focus();
     } else {
       formError.textContent = err.message;
       formError.hidden = false;

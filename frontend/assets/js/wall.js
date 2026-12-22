@@ -54,7 +54,9 @@ function renderWorks() {
   const filter = filters.querySelector('input:checked').value;
   const voted = new Set(currentVotes().voted);
   const shown = works.filter((w) => !filter || w.category === filter);
-  document.getElementById('count').textContent = `共 ${works.length} 件作品`;
+  document.getElementById('count').textContent = filter
+    ? `此分類 ${shown.length} 件／全部 ${works.length} 件`
+    : `共 ${works.length} 件作品`;
 
   if (!works.length) {
     list.replaceChildren(h('li', { class: 'empty' },
