@@ -6,7 +6,11 @@ let details = null; // 取得權限後的 ScreenDetails，插拔螢幕時會自�
 let chosen = null;
 let picked = null; // 使用者親手選的；chosen 可能只是預設值
 
-const describe = (s, i) =>
+// 後台先選好螢幕時，用座標告訴主螢幕是哪一台（screen.html?display=1920,0）
+export const displayKey = (s) => `${s.left},${s.top}`;
+const requested = new URLSearchParams(location.search).get('display');
+
+export const describe = (s, i) =>
   `${s.label || `螢幕 ${i + 1}`}（${s.isInternal ? '內建' : '外接'} ${s.width}×${s.height}）`;
 
 export function mountDisplayPicker(root) {
@@ -14,9 +18,10 @@ export function mountDisplayPicker(root) {
 
   function render() {
     const { screens } = details;
-    // 親手選的螢幕還在就保留；否則預設外接螢幕（投影線鬆掉再接回時會回到外接）
+    // 親手選的螢幕還在就保留；其次是後台選的；否則預設外接螢幕（投影線鬆掉再接回時會回到外接）
     if (!screens.includes(picked)) picked = null;
     chosen = picked
+      || screens.find((s) => displayKey(s) === requested)
       || screens.find((s) => !s.isInternal && !s.isPrimary)
       || screens.find((s) => !s.isInternal)
       || screens[0];

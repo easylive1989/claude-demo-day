@@ -1,5 +1,6 @@
 import { apiPost } from './api.js';
 import { h, categoryOf, toast, formatTime } from './ui.js';
+import { describe, displayKey } from './displays.js';
 
 const PW_KEY = 'demoday.admin';
 const $ = (id) => document.getElementById(id);
@@ -152,11 +153,61 @@ async function updateWork(workId, patch) {
   }
 }
 
-// 主螢幕開成獨立視窗：投到外接螢幕時，後台還留在筆電上
-$('open-screen').addEventListener('click', (e) => {
-  const win = window.open(e.currentTarget.href, 'demoday-screen', 'popup,width=1100,height=720');
-  if (win) { e.preventDefault(); win.focus(); }
+// 主螢幕開成獨立視窗：投到外接螢幕時，後台還留在筆電上。
+// 能偵測螢幕的瀏覽器（Chrome、Edge）先選螢幕再開；其他瀏覽器直接開。
+let displays = null; // ScreenDetails，插拔螢幕時會自動更新
+
+function openScreen(display) {
+  const url = new URL($('open-screen').href);
+  let box = { width: 1100, height: 720 };
+  if (display) {
+    url.searchParams.set('display', displayKey(display));
+    box = { left: display.availLeft, top: display.availTop, width: display.availWidth, height: display.availHeight };
+  }
+  const features = Object.entries(box).map(([k, v]) => `${k}=${v}`).join(',');
+  const win = window.open(url, 'demoday-screen', `popup,${features}`);
+  if (win) {
+    // 視窗已經開著時，上面的位置不會生效，要自己搬過去
+    if (display) { win.moveTo(box.left, box.top); win.resizeTo(box.width, box.height); }
+    win.focus();
+    $('screen-dialog').close();
+  } else if ($('screen-dialog').open) {
+    toast('瀏覽器擋下了新視窗，請允許這個網站開啟彈出式視窗', 'error');
+  }
+  return win;
+}
+
+function renderScreenOptions() {
+  const { screens } = displays;
+  $('screen-hint').textContent = screens.length > 1
+    ? '選好後，到那個螢幕按「開始輪播」就會全螢幕播放。'
+    : '目前只偵測到一個螢幕。接上外接螢幕後，在系統的顯示器設定選「延伸」，不要用「鏡像」，這裡會自動更新。';
+  $('screen-options').replaceChildren(...screens.map((s, i) => h('button', {
+    class: `btn${s.isInternal ? ' is-quiet' : ''}`, type: 'button', onclick: () => openScreen(s),
+  }, describe(s, i))));
+}
+
+$('open-screen').addEventListener('click', async (e) => {
+  if (!window.getScreenDetails) {
+    if (openScreen()) e.preventDefault();
+    return;
+  }
+  e.preventDefault();
+  $('screen-options').replaceChildren();
+  $('screen-hint').textContent = '正在偵測螢幕…瀏覽器詢問「管理視窗」權限時，請按允許。';
+  $('screen-dialog').showModal();
+  try {
+    if (!displays) {
+      displays = await window.getScreenDetails();
+      displays.addEventListener('screenschange', renderScreenOptions);
+    }
+    renderScreenOptions();
+  } catch {
+    $('screen-hint').textContent = '沒有取得「管理視窗」權限，不能指定螢幕。請點網址列左邊的圖示允許「視窗管理」後重新整理，或直接開啟，再把視窗拖到外接螢幕。';
+    $('screen-options').replaceChildren(h('button', { class: 'btn', type: 'button', onclick: () => openScreen() }, '直接開啟'));
+  }
 });
+$('screen-cancel').addEventListener('click', () => $('screen-dialog').close());
 
 // ---------- 流程按鈕 ----------
 
