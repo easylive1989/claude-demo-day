@@ -503,8 +503,12 @@ body.is-locked { overflow: hidden; }
   .is-work .table-no { font-size: var(--step-0); }
 
   .is-work .preview { margin-top: 0.6rem; }
-  /* 用剩下的高度；15.5rem 是頁首、標題區、預覽列與投票列的總和 */
-  .is-work .preview:not(.is-playing) iframe { aspect-ratio: auto; height: max(17rem, calc(100svh - 15.5rem)); max-height: 34rem; }
+  /* 作品區剛好填滿剩下的高度，標題一行或兩行都一樣；螢幕太矮時至少留 17rem，改用捲動 */
+  .is-work { display: flex; flex-direction: column; min-height: 100svh; }
+  .is-work main, .is-work #work, .is-work .preview, .is-work .frame-wrap { flex: 1; display: flex; flex-direction: column; }
+  .is-work .site-header { flex: none; }
+  .is-work .frame-wrap { min-height: 17rem; }
+  .is-work .preview iframe { position: absolute; inset: 0; height: 100%; max-height: none; aspect-ratio: auto; }
   .is-work .preview-bar { padding: 0 0.9rem; }
   .is-work .preview-bar .btn { box-shadow: none; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 
