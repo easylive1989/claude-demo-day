@@ -1,5 +1,21 @@
 /* 主螢幕：投影機 16:9，字級以 vh 計算，遠處也看得清楚 */
 body.screen {
+  /* 煙火要有暗背景才看得清楚，所以主螢幕用 Claude 的深色版 */
+  color-scheme: dark;
+  --paper: #1f1e1d;
+  --field: #141413;
+  --surface: #30302e;
+  --line: #4a4945;
+  --ink: #faf9f5;
+  --ink-soft: #c9c6ba;
+  --ink-faint: #a09d92;
+  --clay: #e08b6d;
+  --clay-hover: #eba086;
+  --on-clay: #1f1e1d;
+  --fig: #e08aa8;
+  --olive: #a9c088;
+  --blue: #8dbbe6;
+  color: var(--ink);
   overflow: hidden;
   height: 100vh;
   cursor: none;
@@ -31,8 +47,8 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   align-items: end;
   gap: 3vh 4vw;
   padding: 2.2vh 3vw 2.6vh;
-  background: var(--sky);
-  border-top: 3px solid var(--spark, var(--haze));
+  background: var(--paper);
+  border-top: 3px solid var(--spark, var(--line));
 }
 .now-playing h1 {
   font-size: 5.6vh;
@@ -46,20 +62,20 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   font-size: 2.3vh; color: var(--spark, var(--ink-soft));
 }
 .np-category .spark { width: 1.4vh; height: 1.4vh; }
-#np-table { color: var(--sodium); margin-left: 1.2vw; }
+#np-table { color: var(--clay); margin-left: 1.2vw; }
 .np-author { font-size: 2.8vh; color: var(--ink-soft); }
 .np-count { font-size: 1.8vh; color: var(--ink-faint); margin-top: 0.6vh; }
 .progress {
   height: 4px;
   margin-top: 1.6vh;
-  background: var(--haze);
+  background: var(--line);
   border-radius: 2px;
   overflow: hidden;
   max-width: 60vw;
 }
 .progress span {
   display: block; height: 100%; width: 0;
-  background: var(--spark, var(--sodium));
+  background: var(--spark, var(--clay));
 }
 .scan { text-align: center; }
 .scan .qr { width: 16vh; margin: 0 auto; }
@@ -89,9 +105,9 @@ body[data-mode='interlude'] .interlude { display: flex; }
 .interlude p { margin: 1vh 0 0; font-size: 3vh; color: var(--ink-soft); }
 .meter {
   width: 36vw; height: 1.2vh; margin-top: 3vh;
-  border-radius: 1vh; background: var(--sky-raised); overflow: hidden;
+  border-radius: 1vh; background: var(--surface); overflow: hidden;
 }
-.meter span { display: block; height: 100%; width: 0; background: var(--sodium); transition: width 0.08s linear; }
+.meter span { display: block; height: 100%; width: 0; background: var(--clay); transition: width 0.08s linear; }
 
 /* ---------- 揭曉 ---------- */
 .reveal {
@@ -106,12 +122,12 @@ body[data-mode='reveal'] .reveal { display: flex; }
   max-width: 86vw;
   padding: 6vh 7vw;
   /* 讓文字在煙火前面仍然清楚 */
-  background: radial-gradient(closest-side, rgb(23 20 63 / 0.82), rgb(23 20 63 / 0.55) 70%, transparent);
+  background: radial-gradient(closest-side, rgb(31 30 29 / 0.82), rgb(31 30 29 / 0.55) 70%, transparent);
 }
 .reveal .place {
   font-family: var(--font-display);
   font-size: 5vh;
-  color: var(--sodium);
+  color: var(--clay);
   margin: 0;
 }
 .reveal .winner-title {
@@ -119,7 +135,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
   line-height: 1.1;
   margin: 1.5vh 0;
   overflow-wrap: anywhere;
-  text-shadow: 0 0 4vh rgb(23 20 63 / 0.9);
+  text-shadow: 0 0 4vh rgb(31 30 29 / 0.9);
 }
 .reveal .winner-author { font-size: 4vh; color: var(--ink-soft); margin: 0; }
 .reveal .winner-votes { font-size: 3vh; color: var(--ink-faint); margin: 1vh 0 0; }
@@ -135,7 +151,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
 
 .podium { list-style: none; margin: 4vh 0 0; padding: 0; display: grid; gap: 2.4vh; text-align: left; }
 .podium li { display: grid; grid-template-columns: 8vh 1fr auto; align-items: baseline; gap: 2vw; }
-.podium .rank { font-family: var(--font-display); font-size: 6vh; color: var(--sodium); }
+.podium .rank { font-family: var(--font-display); font-size: 6vh; color: var(--clay); }
 .podium .t { font-family: var(--font-display); font-size: 5vh; line-height: 1.2; }
 .podium .a { display: block; font-size: 2.4vh; color: var(--ink-soft); }
 .podium .v { font-size: 3vh; color: var(--ink-soft); }
@@ -147,7 +163,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
   flex-direction: column;
   justify-content: center;
   padding: 0 10vw;
-  background: var(--sky);
+  background: var(--paper);
 }
 body[data-mode='start'] .start { display: flex; }
 .start h1 { font-size: 6vh; }
@@ -165,7 +181,7 @@ body[data-mode='start'] .start { display: flex; }
   z-index: 8;
   padding: 0.6vh 1.2vw;
   border-radius: 999px;
-  background: rgb(15 13 46 / 0.85);
+  background: rgb(20 20 19 / 0.85);
   font-size: 1.8vh;
   color: var(--ink-soft);
 }
@@ -175,5 +191,5 @@ body[data-mode='start'] .start { display: flex; }
 .frame-shield { position: absolute; inset: 0; }
 .empty-stage {
   position: absolute; inset: 0;
-  background: radial-gradient(80% 70% at 50% 100%, #2b2470 0%, var(--sky) 70%);
+  background: radial-gradient(80% 70% at 50% 100%, #4a3026 0%, var(--paper) 70%);
 }

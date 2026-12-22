@@ -82,7 +82,7 @@ function celebrate(color) {
   const rect = shell ? shell.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight };
   const burst = h('div', { class: 'burst' });
   Object.assign(burst.style, { left: `${rect.left + 7}px`, top: `${Math.max(80, rect.top - innerHeight * 0.48)}px` });
-  const colors = [color, 'var(--sodium)', 'var(--ink)'];
+  const colors = [color, 'var(--clay-bright)', 'var(--ink)'];
   for (let i = 0; i < 28; i++) {
     const angle = (Math.PI * 2 * i) / 28;
     const dist = 60 + Math.random() * 50;

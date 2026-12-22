@@ -1,7 +1,7 @@
 // 煙火引擎（Canvas 2D）＋拍手偵測（Web Audio）。
 // 範例煙火：掌聲越大，一次發射的煙火越多。
 
-const PALETTE = ['#ff5a6e', '#7ee2a8', '#63c5ff', '#ffc94a', '#f2eeff', '#c58bff'];
+const PALETTE = ['#ff6f3c', '#8fd14f', '#4da3ff', '#ffb52e', '#ffe9d6', '#ff4f8b'];
 
 export class FireworksStage {
   constructor(canvas) {
@@ -87,7 +87,9 @@ export class FireworksStage {
 
     // 拖尾：用半透明清除，而不是整個清空
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    // 透明度是整數，剩 1、2 時乘 0.78 會四捨五入回原值、永遠擦不掉，所以每 12 幀擦重一次
+    this.fadeTick = (this.fadeTick || 0) + 1;
+    ctx.fillStyle = this.fadeTick % 12 ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.6)';
     ctx.fillRect(0, 0, this.w, this.h);
     ctx.globalCompositeOperation = 'lighter';
 

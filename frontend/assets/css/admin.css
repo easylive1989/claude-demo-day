@@ -13,11 +13,11 @@ main > #panel > section { margin-top: 2.6rem; }
 .flow-step {
   padding: 1rem 1.1rem 1.2rem;
   border-radius: var(--radius-m);
-  background: var(--sky-raised);
-  border-top: 3px solid var(--haze);
+  background: var(--surface);
+  border-top: 3px solid var(--line);
 }
-.flow-step.is-on { border-top-color: var(--barium); }
-.flow-step.is-done { border-top-color: var(--strontium); }
+.flow-step.is-on { border-top-color: var(--olive); }
+.flow-step.is-done { border-top-color: var(--fig); }
 .flow-step h3 { font-size: var(--step-1); }
 .flow-state { margin: 0.3rem 0 0.9rem; color: var(--ink-soft); font-size: var(--step--1); min-height: 2.6em; }
 
@@ -33,20 +33,20 @@ main > #panel > section { margin-top: 2.6rem; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
 .admin-table th {
   text-align: left; font-weight: 600; color: var(--ink-faint);
-  padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--haze); white-space: nowrap;
+  padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
-.admin-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid rgb(58 53 111 / 0.6); vertical-align: middle; }
+.admin-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .admin-table tr.is-hidden td { opacity: 0.5; }
 .admin-table .num { font-family: var(--font-display); font-size: var(--step-1); text-align: right; }
 .admin-table .title a { font-weight: 600; text-decoration: none; }
-.admin-table .title a:hover { color: var(--sodium); }
+.admin-table .title a:hover { color: var(--clay); }
 .admin-table .sub { display: block; color: var(--ink-faint); overflow-wrap: anywhere; }
 .admin-table input[type='text'], .admin-table select {
   min-height: 36px; padding: 0.3rem 0.5rem; border-radius: var(--radius-s);
-  border: 1.5px solid var(--haze); background: var(--sky-deep); color: var(--ink); font: inherit;
+  border: 1.5px solid var(--line); background: var(--field); color: var(--ink); font: inherit;
 }
 .admin-table input[type='text'] { width: 4.5rem; }
-.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--sodium); }
+.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--clay); }
 
 .rules-grid { max-width: none; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); align-items: end; }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; }

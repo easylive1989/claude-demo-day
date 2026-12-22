@@ -17,9 +17,9 @@ export function h(tag, attrs = {}, ...children) {
 }
 
 export const CATEGORIES = {
-  fireworks: { label: '新年煙火', color: 'var(--strontium)' },
-  game: { label: '互動小遊戲', color: 'var(--barium)' },
-  other: { label: '其他創意', color: 'var(--copper)' },
+  fireworks: { label: '新年煙火', color: 'var(--fig)' },
+  game: { label: '互動小遊戲', color: 'var(--olive)' },
+  other: { label: '其他創意', color: 'var(--blue)' },
 };
 
 export const categoryOf = (key) => CATEGORIES[key] || CATEGORIES.other;
@@ -51,7 +51,7 @@ export function qrSvg(text, { margin = 2 } = {}) {
       if (qr.isDark(r, c)) path += `M${c + margin} ${r + margin}h1v1h-1z`;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR Code"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#17143F"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR Code"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#141413"/></svg>`;
 }
 
 export function formatTime(iso) {
