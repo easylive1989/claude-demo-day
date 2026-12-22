@@ -17,7 +17,7 @@ main > #panel > section { margin-top: 2.6rem; }
   border-top: 3px solid var(--line);
 }
 .flow-step.is-on { border-top-color: var(--olive); }
-.flow-step.is-done { border-top-color: var(--fig); }
+.flow-step.is-done { border-top-color: var(--clay); }
 .flow-step h3 { font-size: var(--step-1); }
 .flow-state { margin: 0.3rem 0 0.9rem; color: var(--ink-soft); font-size: var(--step--1); min-height: 2.6em; }
 
@@ -39,7 +39,7 @@ main > #panel > section { margin-top: 2.6rem; }
 .admin-table tr.is-hidden td { opacity: 0.5; }
 .admin-table .num { font-family: var(--font-display); font-size: var(--step-1); text-align: right; }
 .admin-table .title a { font-weight: 600; text-decoration: none; }
-.admin-table .title a:hover { color: var(--clay); }
+.admin-table .title a:hover { color: var(--clay-text); }
 .admin-table .sub { display: block; color: var(--ink-faint); overflow-wrap: anywhere; }
 .admin-table input[type='text'], .admin-table select {
   min-height: 36px; padding: 0.3rem 0.5rem; border-radius: var(--radius-s);

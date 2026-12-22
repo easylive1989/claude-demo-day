@@ -3,7 +3,7 @@
  */
 .loader {
   /* 扣掉頁首、標題與 main 的底部留白，讓動畫落在剩下空間的正中央 */
-  min-height: max(16rem, calc(100dvh - 18rem));
+  min-height: max(16rem, calc(100dvh - 19.5rem));
   display: flex;
   flex-direction: column;
   align-items: center;

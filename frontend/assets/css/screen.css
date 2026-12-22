@@ -1,26 +1,34 @@
 /* 主螢幕：投影機 16:9，字級以 vh 計算，遠處也看得清楚 */
 body.screen {
-  /* 煙火要有暗背景才看得清楚，所以主螢幕用 Claude 的深色版 */
+  /* 煙火要有暗背景才看得清楚，所以主螢幕用深色版；說明面板與開始畫面是陶土橘底 */
   color-scheme: dark;
-  --paper: #1f1e1d;
-  --field: #141413;
+  --paper: #141413;
+  --field: #1f1e1d;
   --surface: #30302e;
   --line: #4a4945;
   --ink: #faf9f5;
-  --ink-soft: #c9c6ba;
-  --ink-faint: #a09d92;
-  --clay: #e08b6d;
-  --clay-hover: #eba086;
-  --on-clay: #1f1e1d;
-  --fig: #e08aa8;
-  --olive: #a9c088;
-  --blue: #8dbbe6;
+  --ink-soft: #e8e6dc;
+  --ink-faint: #b0aea5;
+  --clay-text: #d97757;
   color: var(--ink);
   overflow: hidden;
   height: 100vh;
   cursor: none;
 }
 body.screen[data-mode='start'] { cursor: auto; }
+
+/* 陶土橘底的區塊：文字一律近黑，其他元件跟著換色 */
+.lower-third, .start {
+  color-scheme: light;
+  --ink: #141413;
+  --ink-soft: #141413;
+  --ink-faint: #141413;
+  --line: rgb(20 20 19 / 0.35);
+  color: var(--ink);
+  background: var(--clay);
+}
+.start .btn:not(.is-quiet) { --btn-bg: #141413; --btn-fg: #faf9f5; }
+.start .btn:not(.is-quiet):hover { background: #30302e; }
 
 .stage, .interlude, .reveal, .start, .fireworks {
   position: fixed;
@@ -47,8 +55,6 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   align-items: end;
   gap: 3vh 4vw;
   padding: 2.2vh 3vw 2.6vh;
-  background: var(--paper);
-  border-top: 3px solid var(--spark, var(--line));
 }
 .now-playing h1 {
   font-size: 5.6vh;
@@ -59,10 +65,10 @@ body[data-mode='rotation'] .stage { visibility: visible; }
 .np-category, .np-author, .np-count { margin: 0; }
 .np-category {
   display: flex; align-items: center; gap: 0.8vw;
-  font-size: 2.3vh; color: var(--spark, var(--ink-soft));
+  font-size: 2.3vh; color: var(--ink-soft);
 }
-.np-category .spark { width: 1.4vh; height: 1.4vh; }
-#np-table { color: var(--clay); margin-left: 1.2vw; }
+.np-category .spark { width: 1.4vh; height: 1.4vh; background: #faf9f5; }
+#np-table { font-weight: 600; margin-left: 1.2vw; }
 .np-author { font-size: 2.8vh; color: var(--ink-soft); }
 .np-count { font-size: 1.8vh; color: var(--ink-faint); margin-top: 0.6vh; }
 .progress {
@@ -75,7 +81,7 @@ body[data-mode='rotation'] .stage { visibility: visible; }
 }
 .progress span {
   display: block; height: 100%; width: 0;
-  background: var(--spark, var(--clay));
+  background: #faf9f5;
 }
 .scan { text-align: center; }
 .scan .qr { width: 16vh; margin: 0 auto; }
@@ -122,7 +128,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
   max-width: 86vw;
   padding: 6vh 7vw;
   /* 讓文字在煙火前面仍然清楚 */
-  background: radial-gradient(closest-side, rgb(31 30 29 / 0.82), rgb(31 30 29 / 0.55) 70%, transparent);
+  background: radial-gradient(closest-side, rgb(20 20 19 / 0.82), rgb(20 20 19 / 0.55) 70%, transparent);
 }
 .reveal .place {
   font-family: var(--font-display);
@@ -135,7 +141,7 @@ body[data-mode='reveal'] .reveal { display: flex; }
   line-height: 1.1;
   margin: 1.5vh 0;
   overflow-wrap: anywhere;
-  text-shadow: 0 0 4vh rgb(31 30 29 / 0.9);
+  text-shadow: 0 0 4vh rgb(20 20 19 / 0.9);
 }
 .reveal .winner-author { font-size: 4vh; color: var(--ink-soft); margin: 0; }
 .reveal .winner-votes { font-size: 3vh; color: var(--ink-faint); margin: 1vh 0 0; }
@@ -163,7 +169,6 @@ body[data-mode='reveal'] .reveal { display: flex; }
   flex-direction: column;
   justify-content: center;
   padding: 0 10vw;
-  background: var(--paper);
 }
 body[data-mode='start'] .start { display: flex; }
 .start h1 { font-size: 6vh; }
@@ -191,7 +196,7 @@ body[data-mode='start'] .start { display: flex; }
 .frame-shield { position: absolute; inset: 0; }
 .empty-stage {
   position: absolute; inset: 0;
-  background: radial-gradient(80% 70% at 50% 100%, #4a3026 0%, var(--paper) 70%);
+  background: radial-gradient(80% 70% at 50% 100%, #5c3527 0%, var(--paper) 70%);
 }
 
 /* ---------- 選擇投影螢幕 ---------- */
@@ -200,4 +205,4 @@ body[data-mode='start'] .start { display: flex; }
 .start .display-note { font-size: 1.9vh; color: var(--ink-faint); margin: 1vh 0 0; }
 .displays { border: 0; margin: 0; padding: 0; }
 .displays legend { padding: 0; margin-bottom: 1vh; font-size: 2.2vh; color: var(--ink-soft); }
-.displays .choice { --spark: var(--clay); font-size: 2vh; }
+.displays .choice { --spark: var(--ink); font-size: 2vh; }

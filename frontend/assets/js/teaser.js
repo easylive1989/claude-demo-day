@@ -3,11 +3,11 @@
 import { prefersReducedMotion } from './ui.js';
 
 const TUBES = [
-  { x: 392, h: 84, color: '#a8446a' },
-  { x: 462, h: 104, color: '#5a6e40' },
+  { x: 392, h: 84, color: '#6a9bcc' },
+  { x: 462, h: 104, color: '#788c5d' },
   { x: 532, h: 92, color: '#d97757' },
-  { x: 602, h: 110, color: '#3a6d9f' },
-  { x: 672, h: 88, color: '#a8446a' },
+  { x: 602, h: 110, color: '#cbcadb' },
+  { x: 672, h: 88, color: '#bcd1ca' },
 ];
 const FIRE = ['#ff5f95', '#a6de62', '#ff8a4c', '#62b0ff', '#ffc857'];
 const GROUND = 430;
@@ -44,7 +44,7 @@ function skyline() {
       }
     }
   });
-  return `<g fill="#383431">${blocks}<path d="${tower101(588, GROUND)}"/></g><g fill="#f0c9a0" opacity=".75">${windows}</g>`;
+  return `<g fill="#30302e">${blocks}<path d="${tower101(588, GROUND)}"/></g><g fill="#f0c9a0" opacity=".75">${windows}</g>`;
 }
 
 function tube({ x, h, color }, i) {
@@ -62,7 +62,7 @@ function tube({ x, h, color }, i) {
 const VIEW = 'viewBox="0 0 1080 480" preserveAspectRatio="xMidYMax slice"';
 const SCENE = `
   <svg class="teaser-layer" ${VIEW} aria-hidden="true">
-    <path d="M0 372Q140 300 290 352T560 330T830 346T1080 306V480H0Z" fill="#2a2725"/>
+    <path d="M0 372Q140 300 290 352T560 330T830 346T1080 306V480H0Z" fill="#1f1e1d"/>
   </svg>
   <canvas class="teaser-layer"></canvas>
   <svg class="teaser-layer" ${VIEW} role="img" aria-label="台北夜景前排著五支還沒點燃的煙火筒，每支都貼著問號">

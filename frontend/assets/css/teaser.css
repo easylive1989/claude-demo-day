@@ -5,7 +5,7 @@
   height: clamp(300px, 46vh, 460px);
   overflow: hidden;
   border-radius: var(--radius-m);
-  background: linear-gradient(#1f1e1d 35%, #57372a);
+  background: linear-gradient(#141413 35%, #5c3527);
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;

@@ -17,7 +17,7 @@ export function h(tag, attrs = {}, ...children) {
 }
 
 export const CATEGORIES = {
-  fireworks: { label: '新年煙火', color: 'var(--fig)' },
+  fireworks: { label: '新年煙火', color: 'var(--clay)' },
   game: { label: '互動小遊戲', color: 'var(--olive)' },
   other: { label: '其他創意', color: 'var(--blue)' },
 };
