@@ -42,10 +42,17 @@
 /* 有自訂 display 的元素也要能用 hidden 隱藏 */
 [hidden] { display: none !important; }
 
-html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  /* 整頁只能上下捲：不左右捲、不左右回彈 */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
 
 body {
   margin: 0;
+  touch-action: manipulation; /* 連點不放大，兩指縮放仍可用 */
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
@@ -476,10 +483,12 @@ body.is-locked { overflow: hidden; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* 手機上篩選按鈕橫向捲動，不換行 */
-#filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px; margin-left: -3px; }
-#filters::-webkit-scrollbar { display: none; }
-#filters .choice { flex: 0 0 auto; }
+/* 手機上篩選按鈕縮小、排進一行；放不下就換行，不做橫向捲動（會連帶拉動整頁） */
+@media (max-width: 759px) {
+  #filters { gap: 0.4rem; }
+  #filters .choice { padding: 0.55em 0.75em; gap: 0.4em; font-size: 0.8125rem; min-height: 40px; }
+  #filters .spark { width: 0.5rem; height: 0.5rem; }
+}
 
 /* ---------- 作品頁（手機）：省下上下空間，讓作品和投票列同時看得到 ---------- */
 @media (max-width: 759px) {
