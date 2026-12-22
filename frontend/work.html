@@ -28,11 +28,19 @@
         </dl>
       </div>
 
-      <div class="preview">
-        <iframe id="frame" title="作品預覽"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-modals"
-          allow="autoplay; microphone; fullscreen; accelerometer; gyroscope"
-          loading="lazy" referrerpolicy="no-referrer"></iframe>
+      <div class="preview" id="preview">
+        <div class="play-bar">
+          <span id="play-title"></span>
+          <button class="btn is-quiet is-small" type="button" id="play-exit">結束試玩</button>
+        </div>
+        <div class="frame-wrap">
+          <iframe id="frame" title="作品預覽"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-modals"
+            allow="autoplay; microphone; fullscreen; accelerometer; gyroscope"
+            loading="lazy" referrerpolicy="no-referrer"></iframe>
+          <!-- 觸控裝置：作品會接走手指滑動，所以先蓋一層，點了才開始試玩 -->
+          <button class="play-shield" type="button" id="play-btn"><span class="btn">點一下試玩</span></button>
+        </div>
         <div class="preview-bar">
           <span>畫面空白就用新分頁開</span>
           <a class="btn is-quiet is-small" id="open-link" target="_blank" rel="noopener noreferrer">新分頁試玩</a>

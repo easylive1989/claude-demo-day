@@ -337,6 +337,54 @@ h2 { font-size: var(--step-2); }
   color: var(--ink-faint);
 }
 
+/* 試玩：觸控裝置先蓋一層，滑動照常捲頁；點了才放大到全螢幕，把觸控交給作品 */
+.frame-wrap { position: relative; }
+.play-bar, .play-shield { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .play-shield {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0 0 22%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    touch-action: pan-y pinch-zoom;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 米白色，讓陶土橘留給投票 */
+  .play-shield .btn { --btn-bg: var(--paper); --btn-fg: var(--ink); pointer-events: none; box-shadow: 0 2px 12px rgb(20 20 19 / 0.35); }
+}
+.preview.is-playing {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.is-playing .play-shield, .is-playing .preview-bar { display: none; }
+.is-playing .play-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.play-bar span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-bar .btn { flex: 0 0 auto; }
+.is-playing .frame-wrap { flex: 1; min-height: 0; }
+.is-playing iframe { height: 100%; max-height: none; aspect-ratio: auto; }
+body.is-locked { overflow: hidden; }
+
 /* ---------- 底部投票列（手機） ---------- */
 .vote-dock {
   position: fixed;

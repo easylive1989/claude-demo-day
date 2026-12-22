@@ -18,6 +18,7 @@ function renderWork() {
   document.getElementById('category').style.setProperty('--spark', cat.color);
   document.getElementById('category-label').textContent = cat.label;
   document.getElementById('title').textContent = work.title;
+  document.getElementById('play-title').textContent = work.title;
   document.getElementById('author').textContent = work.author_name;
   if (work.demo_table) {
     document.getElementById('table').textContent = work.demo_table;
@@ -122,6 +123,32 @@ async function refreshState() {
     renderDock();
   } catch { /* 下次再試 */ }
 }
+
+// ---------- 試玩（觸控裝置） ----------
+// 只切換 class、不搬動 iframe，作品才不會重新載入；進入時多記一筆瀏覽紀錄，按返回鍵就能結束試玩。
+
+const preview = document.getElementById('preview');
+const playBtn = document.getElementById('play-btn');
+const playExit = document.getElementById('play-exit');
+
+function setPlaying(on) {
+  if (preview.classList.contains('is-playing') === on) return;
+  preview.classList.toggle('is-playing', on);
+  document.body.classList.toggle('is-locked', on);
+  (on ? playExit : playBtn).focus({ preventScroll: true });
+}
+
+playBtn.addEventListener('click', () => {
+  history.pushState({ playing: true }, '');
+  setPlaying(true);
+});
+playExit.addEventListener('click', () => {
+  setPlaying(false);
+  if (history.state?.playing) history.back();
+});
+window.addEventListener('popstate', () => setPlaying(Boolean(history.state?.playing)));
+// 試玩中重新整理時，瀏覽紀錄還留著那一筆，先清掉
+if (history.state?.playing) history.replaceState(null, '');
 
 async function init() {
   if (!workId) {
