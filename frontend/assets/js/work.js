@@ -1,3 +1,4 @@
+import './emailhelp.js';
 import { apiGet } from './api.js';
 import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene } from './ui.js';
 import { addPending, currentVotes, getVoterEmail, newVoteId } from './voter.js';

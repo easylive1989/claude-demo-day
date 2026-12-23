@@ -5,4 +5,4 @@ set -eu
 DIR=$1
 export V=$2
 perl -pi -e 's{((?:src|href)="assets/[^"?]+\.(?:js|css))"}{$1?v=$ENV{V}"}g' "$DIR"/*.html
-perl -pi -e "s{(from '\./[^'?]+\.js)'}{\$1?v=\$ENV{V}'}g" "$DIR"/assets/js/*.js
+perl -pi -e "s{((?:from|import) '\./[^'?]+\.js)'}{\$1?v=\$ENV{V}'}g" "$DIR"/assets/js/*.js

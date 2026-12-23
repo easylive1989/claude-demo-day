@@ -1,3 +1,4 @@
+import './emailhelp.js';
 import { apiGet, apiPost } from './api.js';
 import { workUrl } from './config.js';
 import { qrSvg, toast, isArtifact } from './ui.js';

@@ -53,7 +53,7 @@
     <form class="form" id="email-form" novalidate>
       <h2 id="email-h">用報名的 Email 投票</h2>
       <div class="field">
-        <label for="email">Luma 報名的 Email</label>
+        <div class="label-row"><label for="email">Luma 報名的 Email</label><button class="help-btn" type="button" data-email-help aria-label="怎麼確認報名的 Email？">i</button></div>
         <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" required aria-describedby="email-error email-hint">
         <p class="error" id="email-error" role="alert"></p>
         <span class="hint" id="email-hint">同一個 Email 換手機投，也是算同一份票。</span>
