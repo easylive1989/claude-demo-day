@@ -12,12 +12,16 @@
   <script type="module" src="assets/js/admin.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./">管理後台<small>年終 Demo Day</small></a>
-    <nav class="admin-nav">
-      <a class="btn is-quiet is-small" href="screen.html" target="_blank" id="open-screen">開主螢幕</a>
-      <button class="btn is-quiet is-small" type="button" id="logout" hidden>登出</button>
+  <header class="site-header admin-header">
+    <a class="brand" href="./">Demo Day 後台</a>
+    <nav class="admin-tabs" id="tabs" aria-label="後台頁面" hidden>
+      <a href="#live" id="tab-live">現場</a>
+      <a href="#settings" id="tab-settings">設定</a>
     </nav>
+    <div class="admin-nav">
+      <a class="btn is-quiet is-small" href="screen.html" target="_blank" id="open-screen">開主螢幕</a>
+      <button class="logout" type="button" id="logout" hidden>登出</button>
+    </div>
   </header>
 
   <main>
@@ -38,6 +42,26 @@
       <div><button class="btn is-quiet is-small" type="button" id="screen-cancel">取消</button></div>
     </dialog>
 
+    <dialog id="add-dialog" class="dialog" aria-labelledby="add-h">
+      <h2 id="add-h">手動新增作品</h2>
+      <p class="hint-line">用來放主辦方範例或代替投稿者上傳，不檢查報名與件數。</p>
+      <form id="add" class="form">
+        <div class="field"><label for="add-title">作品名稱</label><input id="add-title" maxlength="60" required></div>
+        <div class="field"><label for="add-author">作者</label><input id="add-author" maxlength="30" required value="主辦方"></div>
+        <div class="field"><label for="add-url">作品網址</label><input id="add-url" type="url" required placeholder="https://"></div>
+        <div class="field">
+          <label for="add-category">類型</label>
+          <select id="add-category"><option value="fireworks">新年煙火</option><option value="game">互動小遊戲</option><option value="other">其他創意</option></select>
+        </div>
+        <label class="check"><input type="checkbox" id="add-sample" checked>範例作品（不參加投票）</label>
+        <div id="add-error" class="form-error" hidden role="alert"></div>
+        <div class="dialog-actions">
+          <button class="btn" type="submit">新增作品</button>
+          <button class="btn is-quiet" type="button" id="add-cancel">取消</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="panel" hidden>
       <div class="lock-alert" id="lock-alert" role="alert" hidden>
         <h2 id="lock-title"></h2>
@@ -49,99 +73,117 @@
         </ol>
         <a class="btn" id="lock-link" target="_blank" rel="noopener noreferrer">前往終止</a>
       </div>
-      <section class="control" aria-labelledby="flow-h">
-        <h2 id="flow-h">活動流程</h2>
-        <p class="hint-line">作品牆預設不公開，開投票前記得先公開。當天順序：20:00 關投稿、公開作品牆、開投票 → 20:25 關投票 → 20:35 揭曉。</p>
-        <div class="flow">
-          <div class="flow-step">
-            <h3>投稿</h3>
-            <p class="flow-state" id="sub-state"></p>
-            <button class="btn is-small" type="button" id="sub-toggle"></button>
+      <div id="view-live">
+        <section aria-labelledby="flow-h">
+          <div class="section-head">
+            <h1 id="flow-h"></h1>
+            <span class="hint-line" id="updated"></span>
           </div>
-          <div class="flow-step">
-            <h3>作品牆</h3>
-            <p class="flow-state" id="wall-state"></p>
-            <button class="btn is-small" type="button" id="wall-toggle"></button>
-          </div>
-          <div class="flow-step">
-            <h3>投票</h3>
-            <p class="flow-state" id="vote-state"></p>
-            <button class="btn is-small" type="button" id="vote-toggle"></button>
-          </div>
-          <div class="flow-step">
-            <h3>揭曉</h3>
-            <p class="flow-state" id="reveal-state"></p>
-            <button class="btn is-small" type="button" id="reveal-btn"></button>
-          </div>
-        </div>
-        <dl class="stats" id="stats"></dl>
-      </section>
+          <ol class="flow">
+            <li class="flow-step">
+              <span class="flow-when" id="sub-when"></span>
+              <h2>投稿</h2>
+              <p class="flow-state"><strong id="sub-state"></strong><span id="sub-detail"></span></p>
+              <button class="btn is-small is-quiet" type="button" id="sub-toggle"></button>
+            </li>
+            <li class="flow-step">
+              <span class="flow-when">20:00</span>
+              <h2>作品牆</h2>
+              <p class="flow-state"><strong id="wall-state"></strong><span id="wall-detail"></span></p>
+              <button class="btn is-small is-quiet" type="button" id="wall-toggle"></button>
+            </li>
+            <li class="flow-step">
+              <span class="flow-when">20:00 到 20:25</span>
+              <h2>投票</h2>
+              <p class="flow-state"><strong id="vote-state"></strong><span id="vote-detail"></span></p>
+              <button class="btn is-small is-quiet" type="button" id="vote-toggle"></button>
+            </li>
+            <li class="flow-step">
+              <span class="flow-when">20:35</span>
+              <h2>揭曉</h2>
+              <p class="flow-state"><strong id="reveal-state"></strong><span id="reveal-detail"></span></p>
+              <button class="btn is-small is-quiet" type="button" id="reveal-btn"></button>
+            </li>
+          </ol>
+        </section>
 
-      <section aria-labelledby="works-h">
-        <div class="section-head">
-          <h2 id="works-h">作品</h2>
-          <span class="hint-line" id="updated"></span>
-        </div>
-        <div class="table-wrap">
-          <table class="admin-table">
+        <section class="works-section" aria-labelledby="works-h">
+          <div class="section-head">
+            <div class="works-title">
+              <h2 id="works-h">作品</h2>
+              <p id="stats"></p>
+            </div>
+            <button class="btn is-quiet is-small" type="button" id="add-open">手動新增作品</button>
+          </div>
+          <p class="works-empty" id="works-empty" hidden>還沒有作品。有人投稿後會自動出現在這裡。</p>
+          <table class="admin-table" id="works-table">
             <thead>
               <tr>
-                <th scope="col">名次</th>
                 <th scope="col">票數</th>
                 <th scope="col">作品</th>
                 <th scope="col">投稿者</th>
                 <th scope="col">Demo 桌</th>
                 <th scope="col">狀態</th>
-                <th scope="col">範例</th>
-                <th scope="col">加分</th>
+                <th scope="col">標記</th>
               </tr>
             </thead>
             <tbody id="works"></tbody>
           </table>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <section aria-labelledby="rules-h">
-        <h2 id="rules-h">規則設定</h2>
-        <form id="rules" class="form rules-grid">
-          <div class="field"><label for="votes_per_voter">每人票數</label><input id="votes_per_voter" type="number" min="1" max="50" required></div>
-          <div class="field"><label for="max_works_per_submitter">每人投稿上限</label><input id="max_works_per_submitter" type="number" min="1" max="20" required></div>
-          <div class="field"><label for="bonus_votes">煙火主題加分（票）</label><input id="bonus_votes" type="number" min="0" max="20" required></div>
-          <div class="field"><label for="submission_deadline">投稿截止時間</label><input id="submission_deadline" type="datetime-local" required></div>
-          <label class="check"><input type="checkbox" id="allow_repeat">允許重複投同一件作品</label>
-          <label class="check"><input type="checkbox" id="luma_check">投稿和投票都檢查 Luma 報名名單</label>
-          <div><button class="btn" type="submit">儲存規則</button></div>
-        </form>
-      </section>
-
-      <section aria-labelledby="luma-h">
-        <h2 id="luma-h">Luma 報名名單</h2>
-        <p class="hint-line">把 Luma 匯出的 CSV 整份貼上，或一行一個 Email。匯入會取代舊名單。目前 <span id="luma-count">0</span> 筆。</p>
-        <form id="luma" class="form">
-          <div class="field">
-            <label for="luma-text" class="visually-hidden">報名名單</label>
-            <textarea id="luma-text" rows="6" placeholder="name,email&#10;Paul,paul@example.com"></textarea>
-            <span class="hint" id="luma-preview"></span>
+      <div id="view-settings" hidden>
+        <h1 class="visually-hidden">設定</h1>
+        <section class="setting-block" aria-labelledby="rules-h">
+          <div>
+            <h2 id="rules-h">投稿與投票規則</h2>
+            <p>改完要按儲存才會生效，活動中也能改。</p>
           </div>
-          <div><button class="btn" type="submit">匯入名單</button></div>
-        </form>
-      </section>
+          <form id="rules" class="rules">
+            <div class="rule">
+              <div><label for="submission_deadline">投稿截止時間</label><span class="hint-line" id="submission_deadline-hint">時間到會自動關閉投稿</span></div>
+              <input id="submission_deadline" type="datetime-local" required aria-describedby="submission_deadline-hint">
+            </div>
+            <div class="rule">
+              <div><label for="max_works_per_submitter">每人投稿上限</label><span class="hint-line" id="max_works_per_submitter-hint">同一個 Email 最多幾件</span></div>
+              <span class="rule-num"><input id="max_works_per_submitter" type="number" min="1" max="20" required aria-describedby="max_works_per_submitter-hint">件</span>
+            </div>
+            <div class="rule">
+              <div><label for="votes_per_voter">每人票數</label><span class="hint-line" id="votes_per_voter-hint">同一個 Email 共用</span></div>
+              <span class="rule-num"><input id="votes_per_voter" type="number" min="1" max="50" required aria-describedby="votes_per_voter-hint">票</span>
+            </div>
+            <div class="rule">
+              <div><label for="bonus_votes">煙火主題加分</label><span class="hint-line" id="bonus_votes-hint">勾選「加分」的作品，計分時多算幾票</span></div>
+              <span class="rule-num"><input id="bonus_votes" type="number" min="0" max="20" required aria-describedby="bonus_votes-hint">票</span>
+            </div>
+            <div class="rule">
+              <div><label for="allow_repeat">可以重複投同一件</label><span class="hint-line" id="allow_repeat-hint">關閉時，每件作品一人只能投一票</span></div>
+              <input id="allow_repeat" type="checkbox" aria-describedby="allow_repeat-hint">
+            </div>
+            <div class="rule">
+              <div><label for="luma_check">只限 Luma 報名者</label><span class="hint-line" id="luma_check-hint">投稿和投票都會核對報名名單</span></div>
+              <input id="luma_check" type="checkbox" aria-describedby="luma_check-hint">
+            </div>
+            <button class="btn" type="submit">儲存規則</button>
+          </form>
+        </section>
 
-      <section aria-labelledby="add-h">
-        <h2 id="add-h">工作人員新增作品</h2>
-        <p class="hint-line">用來放主辦方範例或代替投稿者上傳，不檢查報名與件數。</p>
-        <form id="add" class="form">
-          <div class="field"><label for="add-title">作品名稱</label><input id="add-title" maxlength="60" required></div>
-          <div class="field"><label for="add-author">作者</label><input id="add-author" maxlength="30" required value="主辦方"></div>
-          <div class="field"><label for="add-url">作品網址</label><input id="add-url" type="url" required placeholder="https://"></div>
-          <div class="field">
-            <label for="add-category">類型</label>
-            <select id="add-category"><option value="fireworks">新年煙火</option><option value="game">互動小遊戲</option><option value="other">其他創意</option></select>
+        <section class="setting-block" aria-labelledby="luma-h">
+          <div>
+            <h2 id="luma-h">Luma 報名名單</h2>
+            <p>目前有 <span id="luma-count">0</span> 人。重新匯入會取代整份名單。</p>
           </div>
-          <label class="check"><input type="checkbox" id="add-sample" checked>範例作品（不參加投票）</label>
-          <div><button class="btn" type="submit">新增作品</button></div>
-        </form>
-      </section>
+          <form id="luma">
+            <div class="field">
+              <label for="luma-text">貼上名單</label>
+              <span class="hint" id="luma-hint">把 Luma 匯出的 CSV 整份貼上，或一行一個 Email</span>
+              <textarea id="luma-text" rows="6" aria-describedby="luma-hint" placeholder="paul@example.com"></textarea>
+              <span class="hint" id="luma-preview" role="status"></span>
+            </div>
+            <button class="btn is-quiet" type="submit">匯入並取代名單</button>
+          </form>
+        </section>
+      </div>
     </div>
   </main>
 </body>

@@ -17,6 +17,8 @@ const call = (op, extra = {}) => apiPost({ action: 'admin', password, op, ...ext
 function showLogin(message) {
   $('panel').hidden = true;
   $('logout').hidden = true;
+  $('tabs').hidden = true;
+  if ($('add-dialog').open) $('add-dialog').close();
   $('login').hidden = false;
   $('login-error').hidden = !message;
   $('login-error').textContent = message || '';
@@ -62,8 +64,22 @@ async function load(fromLogin = false) {
   $('login').hidden = true;
   $('panel').hidden = false;
   $('logout').hidden = false;
+  $('tabs').hidden = false;
   render();
 }
+
+// ---------- 現場／設定 切換 ----------
+
+function showView() {
+  const view = location.hash === '#settings' ? 'settings' : 'live';
+  for (const name of ['live', 'settings']) {
+    $(`view-${name}`).hidden = name !== view;
+    if (name === view) $(`tab-${name}`).setAttribute('aria-current', 'page');
+    else $(`tab-${name}`).removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', () => { showView(); window.scrollTo(0, 0); });
+showView();
 
 // ---------- 畫面 ----------
 
@@ -74,49 +90,70 @@ function render() {
   if (!editing) renderWorks();
   if (!rulesFilled) fillRules();
   $('luma-count').textContent = data.stats.luma;
-  $('updated').textContent = `更新於 ${formatTime(data.server_time)}，每 10 秒自動更新`;
+  $('updated').textContent = `${formatTime(data.server_time)} 更新，每 10 秒自動更新`;
+}
+
+// 依目前狀態判斷下一步；key 是要變成黑色主按鈕的那一格。
+// 投稿還開著時不標主按鈕，避免提早公開作品牆。
+function nextStep() {
+  const c = data.config;
+  if (c.reveal_triggered) return { title: '結果已揭曉' };
+  if (c.voting_open) {
+    return c.wall_open ? { title: '投票中，時間到就關閉投票', key: 'vote' } : { title: '下一步：公開作品牆', key: 'wall' };
+  }
+  if (data.submission_open_effective) return { title: '投稿進行中' };
+  if (data.stats.votes > 0) return { title: '下一步：揭曉結果', key: 'reveal' };
+  if (!c.wall_open) return { title: '下一步：公開作品牆', key: 'wall' };
+  return { title: '下一步：開放投票', key: 'vote' };
 }
 
 function renderFlow() {
   const c = data.config;
   const subOpen = data.submission_open_effective;
-  setStep('sub', subOpen ? 'is-on' : 'is-done',
-    subOpen ? `開放中，${formatTime(c.submission_deadline)} 自動截止` : (c.submission_open ? '已過截止時間' : '已關閉'),
+  const next = nextStep();
+  $('flow-h').textContent = next.title;
+  $('sub-when').textContent = `${formatTime(c.submission_deadline)} 截止`;
+
+  setStep('sub', next, subOpen ? 'is-on' : 'is-done',
+    subOpen ? '開放中' : '已關閉',
+    subOpen ? '時間到會自動關閉' : (c.submission_open ? '已過截止時間，要延長請到「設定」改' : '目前不收新作品'),
     c.submission_open ? '關閉投稿' : '重新開放投稿');
 
-  setStep('wall', c.wall_open ? 'is-on' : '',
-    c.wall_open ? '公開中，所有人都看得到作品清單' : '未公開，只有單件作品的連結能開',
+  setStep('wall', next, c.wall_open ? 'is-on' : '',
+    c.wall_open ? '公開中' : '未公開',
+    c.wall_open ? '所有人都看得到作品清單' : '只有單件作品的連結能開',
     c.wall_open ? '關閉作品牆' : '公開作品牆');
 
-  setStep('vote', c.voting_open ? 'is-on' : (c.reveal_triggered ? 'is-done' : ''),
-    c.voting_open ? `開放中，每人 ${c.votes_per_voter} 票${c.wall_open ? '' : '。作品牆還沒公開，大家找不到作品'}` : '未開放',
+  setStep('vote', next, c.voting_open ? 'is-on' : (c.reveal_triggered ? 'is-done' : ''),
+    c.voting_open ? '開放中' : '未開放',
+    c.wall_open ? `每人 ${c.votes_per_voter} 票` : '作品牆公開後，大家才找得到作品',
     c.voting_open ? '關閉投票' : '開放投票');
 
-  setStep('reveal', c.reveal_triggered ? 'is-done' : '',
+  setStep('reveal', next, c.reveal_triggered ? 'is-done' : '',
+    c.reveal_triggered ? '已揭曉' : '還沒揭曉',
     c.reveal_triggered ? '主螢幕正在揭曉名次' : '揭曉時會同時關閉投票',
     c.reveal_triggered ? '取消揭曉' : '揭曉結果');
 }
 
-function setStep(prefix, cls, stateText, buttonText) {
-  const btnId = prefix === 'reveal' ? 'reveal-btn' : `${prefix}-toggle`;
-  $(btnId).closest('.flow-step').className = `flow-step ${cls}`;
+function setStep(prefix, next, cls, stateText, detail, buttonText) {
+  const btn = $(prefix === 'reveal' ? 'reveal-btn' : `${prefix}-toggle`);
+  btn.closest('.flow-step').className = `flow-step ${cls}`;
+  btn.classList.toggle('is-quiet', next.key !== prefix);
+  btn.textContent = buttonText;
   $(`${prefix}-state`).textContent = stateText;
-  $(btnId).textContent = buttonText;
+  $(`${prefix}-detail`).textContent = detail;
 }
 
 function renderStats() {
   const s = data.stats;
-  const items = [['作品', s.works], ['上架中', s.published], ['總票數', s.votes], ['投票人數', s.voters]];
-  if (s.votes_ignored) items.push(['不計入的票', s.votes_ignored]);
-  $('stats').replaceChildren(...items.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+  const ignored = s.votes_ignored ? `，另有 ${s.votes_ignored} 票不計入` : '';
+  $('stats').textContent = s.works ? `${s.works} 件，上架 ${s.published} 件。${s.votes} 票，${s.voters} 人投過${ignored}` : '';
 }
 
 function renderWorks() {
   const works = [...data.works].sort((a, b) => (b.votes - a.votes) || a.submitted_at.localeCompare(b.submitted_at));
-  if (!works.length) {
-    $('works').replaceChildren(h('tr', {}, h('td', { colspan: 8, class: 'hint-line' }, '還沒有作品。')));
-    return;
-  }
+  $('works-table').hidden = !works.length;
+  $('works-empty').hidden = works.length > 0;
   $('works').replaceChildren(...works.map((w) => {
     const update = (patch) => updateWork(w.work_id, patch);
     const status = h('select', { 'aria-label': `${w.title} 的狀態`, onchange: (e) => update({ status: e.target.value }) },
@@ -129,16 +166,16 @@ function renderWorks() {
     const sample = h('input', { type: 'checkbox', checked: w.is_sample, 'aria-label': `${w.title} 是範例`, onchange: (e) => update({ is_sample: e.target.checked }) });
     const bonus = h('input', { type: 'checkbox', checked: w.bonus, 'aria-label': `${w.title} 有加分`, onchange: (e) => update({ bonus: e.target.checked }) });
     return h('tr', { class: w.status === 'published' ? '' : 'is-hidden' },
-      h('td', { class: 'num' }, w.rank ?? ''),
-      h('td', { class: 'num' }, w.votes),
+      h('td', { class: 'num' }, w.votes, w.rank ? h('span', { class: 'sub' }, `第 ${w.rank} 名`) : ''),
       h('td', { class: 'title' },
         h('a', { href: w.link_url, target: '_blank', rel: 'noopener noreferrer' }, w.title),
-        h('span', { class: 'sub' }, `${categoryOf(w.category).label}・${formatTime(w.submitted_at)}`)),
-      h('td', {}, w.author_name, h('span', { class: 'sub' }, w.email)),
-      h('td', {}, table),
-      h('td', {}, status),
-      h('td', {}, sample),
-      h('td', {}, bonus));
+        h('span', { class: 'sub' }, `${categoryOf(w.category).label}，${formatTime(w.submitted_at)}`)),
+      h('td', { class: 'who' }, w.author_name, h('span', { class: 'sub' }, w.email)),
+      h('td', { class: 'table-cell' }, table),
+      h('td', { class: 'status-cell' }, status),
+      h('td', { class: 'marks' },
+        h('label', {}, bonus, '加分'),
+        h('label', {}, sample, '範例')));
   }));
 }
 
@@ -335,8 +372,18 @@ $('luma').addEventListener('submit', async (e) => {
 
 // ---------- 新增作品 ----------
 
+$('add-open').addEventListener('click', () => {
+  $('add-error').hidden = true;
+  $('add-dialog').showModal();
+});
+$('add-cancel').addEventListener('click', () => $('add-dialog').close());
+
 $('add').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  $('add-error').hidden = true;
   try {
     await call('addWork', {
       title: $('add-title').value.trim(),
@@ -345,12 +392,16 @@ $('add').addEventListener('submit', async (e) => {
       category: $('add-category').value,
       is_sample: $('add-sample').checked,
     });
+    $('add-dialog').close();
     toast('已新增作品');
     $('add-title').value = '';
     $('add-url').value = '';
     await load();
   } catch (err) {
-    toast(err.message, 'error');
+    $('add-error').textContent = err.message;
+    $('add-error').hidden = false;
+  } finally {
+    btn.disabled = false;
   }
 });
 

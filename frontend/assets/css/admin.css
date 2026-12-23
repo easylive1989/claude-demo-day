@@ -1,11 +1,23 @@
-/* 後台：資訊密度高、清楚即可 */
-main > #panel > section { margin-top: 2.6rem; }
-.admin-nav { display: flex; gap: 0.5rem; }
+/* 後台：「現場」放活動當天要按的，「設定」放事前準備的 */
+.admin-header { flex-wrap: wrap; justify-content: flex-start; gap: 0 2.2rem; padding-block: 0.5rem 0; }
+.admin-header .brand { padding-block: 0.6rem; }
+.admin-tabs { display: flex; gap: 1.8rem; align-self: flex-end; }
+.admin-tabs a {
+  display: inline-flex; align-items: center; min-height: 48px; padding-top: 3px;
+  border-bottom: 3px solid transparent; color: var(--ink-soft); text-decoration: none;
+}
+.admin-tabs a:hover { color: var(--ink); }
+.admin-tabs a[aria-current] { border-color: var(--clay); color: var(--ink); font-weight: 600; }
+.admin-nav { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; padding-bottom: 0.4rem; }
+.logout { min-height: 44px; padding: 0 0.6rem; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: var(--step--1); cursor: pointer; }
+.logout:hover { color: var(--ink); text-decoration: underline; }
+
 .hint-line { color: var(--ink-faint); font-size: var(--step--1); margin: 0.4rem 0 0; }
-.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem; flex-wrap: wrap; }
+#view-live { padding-top: 0.9rem; }
 
 .lock-alert {
-  margin-top: 1.4rem;
+  margin: 1.4rem 0 2rem;
   padding: 1.2rem 1.3rem 1.4rem;
   border-radius: var(--radius-m);
   background: color-mix(in srgb, var(--danger) 9%, var(--paper));
@@ -15,53 +27,108 @@ main > #panel > section { margin-top: 2.6rem; }
 .lock-alert p { margin: 0.4rem 0 0; max-width: 44em; }
 .lock-alert ol { margin: 0.7rem 0 1.1rem; padding-left: 1.4rem; }
 
-.flow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+/* ---------- 流程時間軸 ---------- */
+.flow { list-style: none; margin: 1.7rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.flow-step { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 3.6rem 1.2rem 0 0; }
+.flow-when { position: absolute; top: 0; left: 0; color: var(--ink-faint); font-size: var(--step--1); }
+/* 線接到下一格的圓點，最後一格沒有 */
+.flow-step:not(:last-child)::before { content: ''; position: absolute; top: calc(2.35rem - 1px); left: 0; right: 0; height: 2px; background: var(--line-strong); }
+/* 圓點：空心＝還沒開始、綠＝進行中、橘＝已結束 */
+.flow-step::after {
+  content: ''; position: absolute; top: 1.85rem; left: 0; width: 1rem; height: 1rem;
+  border: 3px solid var(--line-strong); border-radius: 50%; background: var(--paper);
 }
-.flow-step {
-  padding: 1rem 1.1rem 1.2rem;
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-.flow-step h3 { font-size: var(--step-1); display: flex; align-items: center; gap: 0.5em; }
-/* 狀態燈：灰＝還沒開始、綠＝進行中、橘＝已結束 */
-.flow-step h3::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--line-strong); }
-.flow-step.is-on h3::before { background: var(--cactus); }
-.flow-step.is-done h3::before { background: var(--clay); }
-.flow-state { margin: 0.3rem 0 0.9rem; color: var(--ink-soft); font-size: var(--step--1); min-height: 2.6em; }
+.flow-step.is-on::after { background: var(--cactus); border-color: var(--cactus); }
+.flow-step.is-done::after { background: var(--clay); border-color: var(--clay); }
+.flow-step h2 { font-size: 1.4rem; }
+.flow-state { margin: 0.2rem 0 1rem; color: var(--ink-soft); font-size: var(--step--1); }
+.flow-state strong { display: block; color: var(--ink); font-weight: 600; }
+.flow-step .btn { margin-top: auto; min-height: 44px; }
 
 .screen-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #141413; }
 .screen-options { display: grid; gap: 0.6rem; margin: 1.2rem 0; }
 
-.stats {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 2rem;
-  margin: 1.2rem 0 0;
-}
-.stats div { display: grid; }
-.stats dt { color: var(--ink-faint); font-size: var(--step--1); }
-.stats dd { margin: 0; font-family: var(--font-display); font-size: var(--step-2); }
+#add-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+#add-dialog .form { margin-top: 1.2rem; }
 
-.table-wrap { overflow-x: auto; margin-top: 0.8rem; }
-.admin-table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
-.admin-table th {
-  text-align: left; font-weight: 600; color: var(--ink-faint);
-  padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap;
-}
-.admin-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.admin-table tr.is-hidden td { opacity: 0.5; }
-.admin-table .num { font-family: var(--font-display); font-size: var(--step-1); text-align: right; }
-.admin-table .title a { font-weight: 600; text-decoration: none; }
+/* ---------- 作品 ---------- */
+.works-section { margin-top: 3.6rem; }
+.works-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
+.works-title p { margin: 0; color: var(--ink-soft); }
+.works-empty { margin: 0.9rem 0 0; padding: 1.6rem 0; border-top: 1px solid var(--line-strong); color: var(--ink-soft); }
+
+.admin-table { width: 100%; margin-top: 0.8rem; border-collapse: collapse; font-size: var(--step--1); }
+.admin-table th { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line-strong); color: var(--ink-faint); font-weight: 400; text-align: left; white-space: nowrap; }
+.admin-table td { padding: 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.admin-table tr > :first-child { padding-left: 0; }
+.admin-table .num { font-family: var(--font-display); font-size: 1.4rem; line-height: 1.2; white-space: nowrap; }
+.admin-table .num .sub { font-family: var(--font-body); font-size: var(--step--1); }
+.admin-table .title a { font-size: var(--step-0); font-weight: 600; text-decoration: none; }
 .admin-table .title a:hover { color: var(--clay-text); }
-.admin-table .sub { display: block; color: var(--ink-faint); overflow-wrap: anywhere; }
+.admin-table .sub { display: block; color: var(--ink-faint); }
+.admin-table tr.is-hidden :is(.num, .title a, .who) { color: var(--ink-faint); }
 .admin-table input[type='text'], .admin-table select {
-  min-height: 36px; padding: 0.3rem 0.5rem; border-radius: var(--radius-s);
-  border: 1.5px solid var(--line); background: var(--field); color: var(--ink); font: inherit;
+  min-height: 40px; padding: 0.3rem 0.6rem; border-radius: var(--radius-s);
+  border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); font: inherit;
 }
 .admin-table input[type='text'] { width: 4.5rem; }
-.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); }
-
-.rules-grid { max-width: none; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); align-items: end; }
+.marks label { display: flex; align-items: center; gap: 0.4rem; min-height: 1.9rem; width: fit-content; white-space: nowrap; cursor: pointer; }
+.admin-table input[type='checkbox'], .check input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--ink); }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; }
+
+/* ---------- 設定 ---------- */
+.setting-block { display: grid; grid-template-columns: 1fr 2fr; gap: 1.2rem 4rem; padding: 2.4rem 0 2.8rem; }
+#view-settings { margin-top: -0.6rem; }
+.setting-block + .setting-block { border-top: 1px solid var(--line-strong); }
+.setting-block > div > p { margin: 0.5rem 0 0; color: var(--ink-soft); font-size: var(--step--1); }
+.setting-block form { min-width: 0; }
+.rules { margin-top: -0.9rem; }
+.rule { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
+.rule label { display: block; font-weight: 600; }
+.rule .hint-line { margin: 0; }
+.rule input:not([type='checkbox']) {
+  min-height: 48px; padding: 0.6rem 0.9rem; border-radius: var(--radius-s);
+  border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); font: inherit;
+}
+.rule-num { display: flex; align-items: center; gap: 0.6rem; }
+.rule-num input { width: 5.5rem; }
+.rule input[type='checkbox'] { flex: none; width: 1.5rem; height: 1.5rem; margin: 0.6rem 0; accent-color: var(--ink); }
+.setting-block form > .btn { margin-top: 1.4rem; }
+
+/* ---------- 手機 ---------- */
+@media (max-width: 760px) {
+  .admin-header { gap: 0 1rem; }
+  .admin-tabs { order: 1; width: 100%; }
+  #view-live { padding-top: 0; }
+  #flow-h { font-size: var(--step-2); }
+
+  /* 時間軸改成直的，按鈕在右邊 */
+  .flow { grid-template-columns: 1fr; margin-top: 1.3rem; }
+  .flow-step { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; align-items: center; padding: 0 0 1.7rem 1.9rem; }
+  .flow-step:last-child { padding-bottom: 0; }
+  .flow-when { position: static; grid-column: 1 / -1; line-height: 1rem; margin-bottom: 0.3rem; }
+  .flow-step h2 { grid-column: 1; }
+  .flow-state { grid-column: 1; margin: 0.1rem 0 0; }
+  .flow-step .btn { grid-column: 2; grid-row: 2 / 4; margin: 0; }
+  .flow-step::after { top: 0; }
+  .flow-step:not(:last-child)::before { top: 0; bottom: 0; left: calc(0.5rem - 1px); right: auto; width: 2px; height: auto; }
+
+  .works-section { margin-top: 3rem; }
+  /* 表格改成一件一塊，不用左右捲 */
+  .admin-table { border-top: 1px solid var(--line-strong); }
+  .admin-table, .admin-table tbody { display: block; }
+  .admin-table thead { display: none; }
+  .admin-table tr { display: grid; grid-template-columns: 3.8rem auto auto 1fr; gap: 0.5rem 0.7rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .admin-table td { padding: 0; border: 0; }
+  .admin-table .num { grid-row: 1 / 3; align-self: start; }
+  .admin-table .title, .admin-table .who { grid-column: 2 / -1; }
+  .admin-table .table-cell { grid-column: 2; }
+  .admin-table .table-cell::before { content: '桌'; margin-right: 0.4rem; color: var(--ink-faint); }
+  .admin-table input[type='text'] { width: 3.6rem; }
+  .admin-table input[type='text'], .admin-table select { font-size: 1rem; } /* iOS 小於 16px 會自動放大 */
+  .admin-table .marks { display: flex; flex-direction: column; }
+
+  .setting-block { grid-template-columns: 1fr; padding: 1.8rem 0 2.2rem; }
+  .rules { margin-top: 0; }
+  .rule:has([type='datetime-local']) { flex-direction: column; align-items: stretch; }
+}
