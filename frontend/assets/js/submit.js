@@ -178,12 +178,3 @@ function showSuccess(result) {
   window.scrollTo({ top: 0 });
   toast('投稿成功');
 }
-
-document.getElementById('again-btn').addEventListener('click', () => {
-  form.title.value = '';
-  form.link_url.value = '';
-  updateArtifactNote();
-  document.getElementById('success-section').hidden = true;
-  document.getElementById('form-section').hidden = false;
-  form.title.focus();
-});
