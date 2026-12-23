@@ -236,13 +236,7 @@ function submitWork_(body) {
     if (landed) return result(landed);
     throw new AppError_('SUBMISSION_CLOSED', '投稿已截止');
   }
-  if (config.luma_check) {
-    const registered = openTable_(SHEETS.LUMA).all()
-      .some((r) => String(r.email).trim().toLowerCase() === email);
-    if (!registered) {
-      throw new AppError_('NOT_REGISTERED', '這個 Email 不在 Luma 報名名單中，僅限已報名者投稿');
-    }
-  }
+  requireRegistered_(email, config, '投稿');
 
   return withLock_('投稿', () => {
     if (!submitter) submitter = findSubmitter(); // 等鎖的時候，同一人可能剛好寫入了
@@ -281,10 +275,28 @@ function submitWork_(body) {
 
 // ---------- 投票 ----------
 
-function requireVoterId_(value) {
-  const id = String(value || '');
-  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) throw new AppError_('VALIDATION', '裝置識別無效，請重新整理頁面');
-  return id;
+/**
+ * 投票者的識別：用 Email 算出固定代碼，換手機或瀏覽器都是同一個人。
+ * 試算表只存代碼，不直接寫出誰投給誰。
+ */
+function voterKey_(email) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email, Utilities.Charset.UTF_8);
+  return 'm_' + bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+function requireVoterEmail_(body) {
+  if (!body.email) throw new AppError_('EMAIL_REQUIRED', '投票要先輸入 Luma 報名的 Email，請重新整理頁面');
+  return requireEmail_(body.email);
+}
+
+/** luma_check 開啟時，Email 要在報名名單裡才能投稿或投票。 */
+function requireRegistered_(email, config, what) {
+  if (!config.luma_check) return;
+  const registered = openTable_(SHEETS.LUMA).all()
+    .some((r) => String(r.email).trim().toLowerCase() === email);
+  if (!registered) {
+    throw new AppError_('NOT_REGISTERED', '這個 Email 不在 Luma 報名名單中，僅限已報名者' + what);
+  }
 }
 
 function requireVoteId_(value) {
@@ -309,9 +321,9 @@ function myVotesFrom_(voterId, effective, config) {
 
 /**
  * 依寫入順序套用投票規則，回傳「有效票」。
- * 投票檢查不排隊，同一裝置同時送出的票可能都被寫入；這裡保證：
+ * 投票檢查不排隊，同一人同時送出的票可能都被寫入；這裡保證：
  * - 同一個投票編號（前端重送）只算一次
- * - 每台裝置只算最早的 votes_per_voter 票
+ * - 每人只算最早的 votes_per_voter 票
  * - allow_repeat 關閉時同一作品只算一次
  */
 function effectiveVotes_(rows, config) {
@@ -332,9 +344,12 @@ function readEffectiveVotes_(config) {
   return effectiveVotes_(openTable_(SHEETS.VOTES).all(), config);
 }
 
-function getMyVotes_(voterIdRaw) {
-  const voterId = requireVoterId_(voterIdRaw);
+/** 查自己投了哪些，也用來在第一次投票前確認 Email 有沒有報名。 */
+function getMyVotes_(body) {
+  const email = requireVoterEmail_(body);
+  const voterId = voterKey_(email);
   const config = readConfig_();
+  requireRegistered_(email, config, '投票');
   return myVotesFrom_(voterId, readEffectiveVotes_(config), config);
 }
 
@@ -343,12 +358,13 @@ function getMyVotes_(voterIdRaw) {
  * 後端認得同一個編號，直接回成功、不會再寫一次（idempotent）。
  */
 function castVote_(body) {
-  const voterId = requireVoterId_(body.voter_id);
+  const email = requireVoterEmail_(body);
+  const voterId = voterKey_(email);
   const workId = String(body.work_id || '');
   const voteId = body.vote_id ? requireVoteId_(body.vote_id) : newId_('v');
   const config = readConfig_();
 
-  // 讀取與檢查都在鎖外平行進行；同一裝置同時送出而多寫的票，由 effectiveVotes_ 在算票時排除
+  // 讀取與檢查都在鎖外平行進行；同一人同時送出而多寫的票，由 effectiveVotes_ 在算票時排除
   const table = openTable_(SHEETS.VOTES);
   const rows = table.all();
   const existing = rows.filter((v) => v.vote_id === voteId)[0];
@@ -358,6 +374,8 @@ function castVote_(body) {
   }
 
   if (!config.voting_open) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
+  // 投過票的人已經檢查過，不用每票都重讀名單
+  if (!rows.some((v) => v.voter_id === voterId)) requireRegistered_(email, config, '投票');
   const work = getPublicWork_(workId);
   if (work.is_sample) throw new AppError_('VALIDATION', '範例作品不參加投票');
 

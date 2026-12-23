@@ -49,11 +49,28 @@
     </article>
   </main>
 
+  <dialog class="dialog" id="email-dialog" aria-labelledby="email-h">
+    <form class="form" id="email-form" novalidate>
+      <h2 id="email-h">用報名的 Email 投票</h2>
+      <div class="field">
+        <label for="email">Luma 報名的 Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" required aria-describedby="email-error email-hint">
+        <p class="error" id="email-error" role="alert"></p>
+        <span class="hint" id="email-hint">同一個 Email 換手機投，也是算同一份票。</span>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn is-accent" type="submit" id="email-ok">確認並投票</button>
+        <button class="btn is-quiet" type="button" id="email-cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="vote-dock" id="dock" hidden>
     <div class="vote-dock-inner">
       <div>
         <div class="shells" id="shells" aria-hidden="true"></div>
         <div class="note" id="vote-note"></div>
+        <div class="voter" id="voter" hidden><span id="voter-email"></span><button type="button" id="voter-change">換 Email</button></div>
       </div>
       <button class="btn is-accent" type="button" id="vote-btn" disabled>投這件一票</button>
     </div>

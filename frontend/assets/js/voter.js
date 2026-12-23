@@ -1,27 +1,23 @@
-// 免登入投票：每台裝置一個隨機識別碼，存在 localStorage。
-const KEY = 'demoday.voter_id';
+// 投票以 Luma 報名的 Email 認人，換手機或瀏覽器都是同樣的票數。這裡記住這台裝置用的 Email。
+const EMAIL_KEY = 'demoday.voter_email';
 const VOTED_KEY = 'demoday.voted';
 const PENDING_KEY = 'demoday.pending';
+localStorage.removeItem('demoday.voter_id'); // 舊版的裝置識別碼，已經不用
 
-export function getVoterId() {
-  let id = localStorage.getItem(KEY);
-  if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
-    id = crypto.randomUUID ? crypto.randomUUID() : fallbackId();
-    localStorage.setItem(KEY, id);
-  }
-  return id;
-}
+/** 這台裝置投票用的 Email；還沒輸入過是空字串。 */
+export const getVoterEmail = () => localStorage.getItem(EMAIL_KEY) || '';
+export const setVoterEmail = (email) => localStorage.setItem(EMAIL_KEY, email);
 
-function fallbackId() {
+function randomHex() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** 後端最後一次確認的投票：{ voted, vote_ids, remaining }。 */
+/** 目前這個 Email 後端最後一次確認的投票：{ voted, vote_ids, remaining }。 */
 export function getLocalVotes() {
   try {
     const v = JSON.parse(localStorage.getItem(VOTED_KEY) || 'null');
-    if (!v || !Array.isArray(v.voted)) return null;
+    if (!v || !Array.isArray(v.voted) || v.email !== getVoterEmail()) return null;
     return { voted: v.voted, vote_ids: Array.isArray(v.vote_ids) ? v.vote_ids : [], remaining: v.remaining };
   } catch {
     return null;
@@ -30,7 +26,7 @@ export function getLocalVotes() {
 
 export function setLocalVotes(data) {
   localStorage.setItem(VOTED_KEY, JSON.stringify({
-    voted: data.voted, vote_ids: data.vote_ids || [], remaining: data.remaining,
+    email: getVoterEmail(), voted: data.voted, vote_ids: data.vote_ids || [], remaining: data.remaining,
   }));
 }
 
@@ -39,14 +35,13 @@ export function setLocalVotes(data) {
 // 存在 localStorage，關掉頁面也不會遺失，下次打開網站會自動補送。
 
 export function newVoteId() {
-  const id = crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : fallbackId();
-  return `c_${id}`;
+  return `c_${randomHex()}`;
 }
 
 export function getPending() {
   try {
     const list = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
-    return Array.isArray(list) ? list.filter((p) => p && p.vote_id && p.work_id) : [];
+    return Array.isArray(list) ? list.filter((p) => p && p.vote_id && p.work_id && p.email) : [];
   } catch {
     return [];
   }
@@ -72,7 +67,8 @@ export function removePending(voteId) {
 export function currentVotes(perVoter) {
   const server = getLocalVotes() || { voted: [], vote_ids: [], remaining: null };
   const confirmed = new Set(server.vote_ids);
-  const pending = getPending().filter((p) => !confirmed.has(p.vote_id));
+  const email = getVoterEmail();
+  const pending = getPending().filter((p) => p.email === email && !confirmed.has(p.vote_id));
   const voted = [...server.voted, ...pending.map((p) => p.work_id)];
   const total = perVoter ?? (server.remaining == null ? null : server.remaining + server.voted.length);
   return {

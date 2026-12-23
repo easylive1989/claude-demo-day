@@ -12,7 +12,7 @@
 |---|---|
 | `index.html` | 作品牆（首頁），手機為作品列表。預設不公開，由後台開關 |
 | `submit.html` | 投稿頁，只收作品連結，檢查 Luma 報名名單，每人最多 2 件 |
-| `work.html?id=` | 作品詳情、iframe 試玩、投票（每台裝置 5 票） |
+| `work.html?id=` | 作品詳情、iframe 試玩、投票（輸入報名 Email，每人 5 票） |
 | `screen.html` | 主螢幕：輪播作品、拍手煙火、頒獎揭曉 |
 | `admin.html` | 管理後台：開關投稿／作品牆／投票、揭曉、上下架、Demo 桌、規則、Luma 名單 |
 
@@ -20,8 +20,8 @@
 
 API（`?action=` 或 POST body 的 `action`）：
 
-- GET `works`、`work&id=`、`state`、`myvotes&voter_id=`
-- POST `submit`、`vote`、`admin`（`op`: overview / updateWork / addWork / setConfig / reveal / resetReveal / importLuma）
+- GET `works`、`work&id=`、`state`
+- POST `submit`、`vote`、`myvotes`、`admin`（`op`: overview / updateWork / addWork / setConfig / reveal / resetReveal / importLuma）
 
 POST 一律用 `Content-Type: text/plain` 送 JSON，避開 Apps Script 不支援的 CORS preflight。
 
@@ -80,7 +80,7 @@ GitHub Actions 部署時會用 `scripts/stamp-assets.sh` 替 CSS、JS 網址加�
 node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread --seconds 300 --readers 20
 ```
 
-需要先公開作品牆並開放投票；作品少於 5 件時，要暫時把 Config 的 `allow_repeat` 改成 TRUE。測試裝置的識別碼都以 `loadtest-` 開頭，測完要清掉 Votes 工作表裡的這些列。
+需要先公開作品牆並開放投票；作品少於 5 件時，要暫時把 Config 的 `allow_repeat` 改成 TRUE。測試用的是假 Email，所以也要暫時關掉 Luma 名單檢查。測試票的 `vote_id` 都以 `loadtest-` 開頭，測完要清掉 Votes 工作表裡的這些列。
 
 2026/12/21 對正式後端的結果：
 
@@ -92,7 +92,7 @@ node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread
 | 75 人 3 分鐘內各投 5 票，30% 的票同時重送兩次（模擬回應遺失） | 99%（失敗的是 BUSY，前端會自動補送） | 7.7s / 13.8s / 27.1s | 一致，重送不重複計 |
 
 瓶頸：試算表同時新增資料列會互相覆蓋，所以寫入必須排隊，整體約每秒 3.5 票。
-讀取與規則檢查都在鎖外進行；同一裝置同時送出而多寫的票，算票時只承認最早的 5 票、同作品不重複計。
+讀取與規則檢查都在鎖外進行；同一人同時送出而多寫的票，算票時只承認最早的 5 票、同作品不重複計。
 作品牆與狀態查詢約 1 秒，不受投票影響。
 
 投票頁不等後端：按下就先顯示已投（實測 3ms），票記在 localStorage 的 `demoday.pending`，背景送出。
@@ -108,7 +108,7 @@ node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread
 ## 已知限制
 
 - 作品牆未公開時，API 不給作品清單，主螢幕也不播作品；但單件作品的連結與 QR Code 仍可開啟。
-- 免登入投票以裝置識別（localStorage）防重複，換瀏覽器或無痕視窗可以多投。
+- 投票以 Luma 報名的 Email 認人，不寄驗證信：知道別人報名 Email 的人，可以用掉對方的票，也查得到對方投了哪些作品。試算表的 `voter_id` 是 Email 算出的代碼，不直接寫出誰投給誰。
 - Claude Artifact 只准 claude.ai 嵌入：作品頁改成「開新分頁試玩」的卡片，主螢幕改放那件作品的大 QR Code。作者自己產生的 `/embed` 連結則照常嵌入。
 - 其他禁止被 iframe 嵌入的網站，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
 - 揭曉動畫是新寫的版本，沒有沿用 Build Day 的程式。

@@ -1,7 +1,7 @@
 /**
  * Web App 入口。
- * GET  ?action=works | work&id= | state | myvotes&voter_id=
- * POST body(JSON, Content-Type: text/plain) {action: submit | vote | admin, ...}
+ * GET  ?action=works | work&id= | state
+ * POST body(JSON, Content-Type: text/plain) {action: submit | vote | myvotes | admin, ...}
  */
 
 function doGet(e) {
@@ -11,7 +11,6 @@ function doGet(e) {
       case 'works': return getWall_();
       case 'work': return getPublicWork_(p.id);
       case 'state': return getPublicState_();
-      case 'myvotes': return getMyVotes_(p.voter_id);
       case 'ping': return { pong: true };
       default: throw new AppError_('VALIDATION', '未知的 action：' + p.action);
     }
@@ -29,6 +28,7 @@ function doPost(e) {
     switch (body.action) {
       case 'submit': return submitWork_(body);
       case 'vote': return castVote_(body);
+      case 'myvotes': return getMyVotes_(body); // 帶 Email，用 POST 才不會出現在網址裡
       case 'admin': return adminAction_(body);
       default: throw new AppError_('VALIDATION', '未知的 action：' + body.action);
     }

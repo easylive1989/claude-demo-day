@@ -1,6 +1,6 @@
 import { apiGet } from './api.js';
 import { h, categoryOf, toast } from './ui.js';
-import { currentVotes } from './voter.js';
+import { currentVotes, getVoterEmail } from './voter.js';
 import { mountTeaser } from './teaser.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
@@ -26,7 +26,8 @@ function renderStatus() {
   pill.textContent = text;
   pill.className = `pill ${cls}`;
   const { remaining } = currentVotes(state.votes_per_voter);
-  document.getElementById('my-votes').textContent = state.voting_open ? `你還有 ${remaining} 票` : '';
+  document.getElementById('my-votes').textContent = !state.voting_open ? ''
+    : getVoterEmail() ? `你還有 ${remaining} 票` : `每人 ${state.votes_per_voter} 票`;
   document.getElementById('submit-link').hidden = !state.submission_open || !works;
 }
 

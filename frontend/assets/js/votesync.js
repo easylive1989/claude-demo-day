@@ -1,7 +1,7 @@
 // 在背景把「送出中的票」送到後端，並在成功或失敗時通知頁面更新。
 // 頁面用 votes.addEventListener('change' | 'failed', ...) 接收通知。
-import { apiGet, apiPost } from './api.js';
-import { getVoterId, getPending, removePending, setLocalVotes } from './voter.js';
+import { apiPost } from './api.js';
+import { getVoterEmail, setVoterEmail, getPending, removePending, setLocalVotes } from './voter.js';
 
 export const votes = new EventTarget();
 
@@ -19,28 +19,39 @@ function emit(type, detail) {
   votes.dispatchEvent(new CustomEvent(type, { detail }));
 }
 
-/** 用後端的投票紀錄校正本機：已經寫入的送出中票就移除。 */
-export function reconcile(server) {
-  setLocalVotes(server);
+/** 用後端的投票紀錄校正本機：已經寫入的送出中票就移除。途中換了 Email，就不要蓋掉新的紀錄。 */
+function reconcile(server, email) {
+  if (email === getVoterEmail()) setLocalVotes(server);
   const landed = new Set(server.vote_ids || []);
   getPending().forEach((p) => { if (landed.has(p.vote_id)) removePending(p.vote_id); });
   emit('change');
 }
 
+const fetchVotes = (email) => apiPost({ action: 'myvotes', email }, { retries: 1, timeout: 20000 });
+
+/** 確認 Email 有報名並取回已投的票，成功才記住；不能用時丟出錯誤。 */
+export async function signIn(email) {
+  const server = await fetchVotes(email);
+  setVoterEmail(email);
+  reconcile(server, email);
+}
+
 export async function syncFromServer() {
+  const email = getVoterEmail();
+  if (!email) return;
   try {
-    reconcile(await apiGet('myvotes', { voter_id: getVoterId() }));
+    reconcile(await fetchVotes(email), email);
   } catch { /* 沿用本機紀錄 */ }
 }
 
 function send(item) {
   if (inflight.has(item.vote_id)) return inflight.get(item.vote_id);
   const task = apiPost(
-    { action: 'vote', work_id: item.work_id, voter_id: getVoterId(), vote_id: item.vote_id },
+    { action: 'vote', work_id: item.work_id, email: item.email, vote_id: item.vote_id },
     { retries: 2, keepalive: true },
   ).then((result) => {
     removePending(item.vote_id);
-    reconcile(result);
+    reconcile(result, item.email);
     return 'ok';
   }, async (err) => {
     if (TRANSIENT.has(err.code)) return 'retry';

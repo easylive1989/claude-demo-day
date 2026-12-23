@@ -153,7 +153,14 @@ export function createGasEnv(opts = {}) {
         getContent() { return content; },
       }),
     },
-    Utilities: { getUuid: () => crypto.randomUUID() },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      // Apps Script 回傳的是有正負號的位元組
+      computeDigest: (algorithm, value, charset) =>
+        [...new Int8Array(crypto.createHash(algorithm).update(value, charset).digest())],
+    },
   };
   vm.createContext(context);
   for (const file of SRC_FILES) {

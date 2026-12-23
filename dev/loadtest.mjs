@@ -71,7 +71,7 @@ if (!state.data.allow_repeat && candidates.length < VOTES) {
 }
 
 // ---------- 執行 ----------
-const voterIds = Array.from({ length: VOTERS }, (_, i) => `loadtest-${opt.run}-${String(i).padStart(3, '0')}`);
+const voterIds = Array.from({ length: VOTERS }, (_, i) => `loadtest-${opt.run}-${String(i).padStart(3, '0')}@example.com`);
 const voteResults = [];
 const readResults = [];
 let done = false;
@@ -82,7 +82,7 @@ async function voter(id, index) {
   for (let v = 0; v < VOTES; v++) {
     if (opt.mode === 'spread') await sleep(Math.random() * (SPREAD_MS / VOTES));
     const work = candidates[(index + v) % candidates.length];
-    const body = { action: 'vote', work_id: work.work_id, voter_id: id, vote_id: `${id}-v${v}` };
+    const body = { action: 'vote', work_id: work.work_id, email: id, vote_id: `${id.split('@')[0]}-v${v}` };
     if (Math.random() < DUP) {
       // 同一票同時送兩次：兩個都該回成功，後端只算一票
       const [a, b] = await Promise.all([call('POST', body), call('POST', body)]);
@@ -118,7 +118,7 @@ await sleep(1000);
 let recorded = 0;
 let overLimit = 0;
 for (let i = 0; i < voterIds.length; i += 15) {
-  const batch = await Promise.all(voterIds.slice(i, i + 15).map((id) => call('GET', { action: 'myvotes', voter_id: id })));
+  const batch = await Promise.all(voterIds.slice(i, i + 15).map((id) => call('POST', { action: 'myvotes', email: id })));
   batch.forEach((r) => {
     if (!r.ok) return;
     recorded += r.data.voted.length;
@@ -130,4 +130,4 @@ const succeeded = new Set(voteResults.filter((r) => r.ok).map((r) => r.vote_id))
 if (dupSent) console.log(`\n[重送] ${dupSent} 票送了兩次`);
 console.log(`\n[核對] 成功的票 ${succeeded} 張，後端記錄 ${recorded} 票，超過上限的人 ${overLimit}`);
 console.log(recorded === succeeded && overLimit === 0 ? '  ✓ 票數一致' : '  ✗ 票數不一致，請檢查');
-console.log(`\n測試裝置識別前綴：loadtest-${opt.run}-`);
+console.log(`\n測試票的 vote_id 前綴：loadtest-${opt.run}-`);

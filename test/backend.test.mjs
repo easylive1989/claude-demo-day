@@ -31,7 +31,7 @@ function submit(env, overrides = {}) {
   });
 }
 
-const voter = (n) => `voter-0000-${String(n).padStart(4, '0')}`;
+const voter = (n) => `voter${n}@example.com`;
 
 describe('setup', () => {
   test('建立所有工作表與預設設定', () => {
@@ -222,7 +222,7 @@ describe('作品牆公開', () => {
   test('未公開時，單件作品連結與投票仍可用', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
     assert.equal(env.get({ action: 'work', id: workId }).data.work_id, workId);
-    assert.equal(env.post({ action: 'vote', voter_id: voter(1), work_id: workId }).ok, true);
+    assert.equal(env.post({ action: 'vote', email: voter(1), work_id: workId }).ok, true);
   });
 
   test('未公開時，後台仍看得到所有作品', () => {
@@ -242,7 +242,7 @@ describe('投票', () => {
     }
   });
 
-  const vote = (workId, v = voter(1)) => env.post({ action: 'vote', work_id: workId, voter_id: v });
+  const vote = (workId, v = voter(1)) => env.post({ action: 'vote', work_id: workId, email: v });
 
   test('投票未開放時拒絕', () => {
     assert.equal(vote(workIds[0]).error, 'VOTING_CLOSED');
@@ -254,7 +254,7 @@ describe('投票', () => {
     assert.equal(res.ok, true, res.message);
     assert.equal(res.data.remaining, 4);
     assert.deepEqual(res.data.voted, [workIds[0]]);
-    const mine = env.get({ action: 'myvotes', voter_id: voter(1) }).data;
+    const mine = env.post({ action: 'myvotes', email: voter(1) }).data;
     assert.deepEqual(mine.voted, [workIds[0]]);
     assert.equal(mine.remaining, 4);
     assert.equal(mine.vote_ids.length, 1);
@@ -276,7 +276,7 @@ describe('投票', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
     for (let i = 0; i < 5; i++) assert.equal(vote(workIds[i]).ok, true);
     assert.equal(vote(workIds[5]).error, 'NO_VOTES_LEFT');
-    assert.equal(vote(workIds[5], voter(2)).ok, true, '別的裝置不受影響');
+    assert.equal(vote(workIds[5], voter(2)).ok, true, '別人不受影響');
   });
 
   test('調整每人票數會即時生效', () => {
@@ -307,12 +307,12 @@ describe('投票', () => {
 
   test('同時送出而超過規則的票，算票時不計入', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
-    // 模擬同一裝置的請求同時通過檢查：直接寫入 7 票，其中重複投作品0 一次
+    // 模擬同一人的請求同時通過檢查：直接寫入 7 票，其中重複投作品0 一次
     const sheet = env.sheets.Votes;
-    const raw = [0, 0, 1, 2, 3, 4, 5].map((i, n) => [`v_race${n}`, workIds[i], voter(9), `2026-12-30T12:0${n}:00Z`]);
+    const raw = [0, 0, 1, 2, 3, 4, 5].map((i, n) => [`v_race${n}`, workIds[i], env.context.voterKey_(voter(9)), `2026-12-30T12:0${n}:00Z`]);
     raw.forEach((row) => sheet.appendRow(row));
 
-    const mine = env.get({ action: 'myvotes', voter_id: voter(9) }).data;
+    const mine = env.post({ action: 'myvotes', email: voter(9) }).data;
     assert.deepEqual(mine.voted, [workIds[0], workIds[1], workIds[2], workIds[3], workIds[4]]);
     assert.equal(mine.remaining, 0);
     assert.equal(vote(workIds[6], voter(9)).error, 'NO_VOTES_LEFT');
@@ -331,7 +331,7 @@ describe('投票', () => {
 
   describe('前端產生的投票編號', () => {
     const voteWithId = (workId, voteId, v = voter(1)) =>
-      env.post({ action: 'vote', work_id: workId, voter_id: v, vote_id: voteId });
+      env.post({ action: 'vote', work_id: workId, email: v, vote_id: voteId });
 
     test('同一個編號重送只寫一次，並回成功', () => {
       admin(env, 'setConfig', { patch: { voting_open: true } });
@@ -355,9 +355,9 @@ describe('投票', () => {
     test('同時重送而寫了兩列，算票時只算一次', () => {
       admin(env, 'setConfig', { patch: { voting_open: true, allow_repeat: true } });
       const sheet = env.sheets.Votes;
-      sheet.appendRow(['c_dup000001', workIds[0], voter(2), '2026-12-30T12:00:00Z']);
-      sheet.appendRow(['c_dup000001', workIds[0], voter(2), '2026-12-30T12:00:01Z']);
-      const mine = env.get({ action: 'myvotes', voter_id: voter(2) }).data;
+      sheet.appendRow(['c_dup000001', workIds[0], env.context.voterKey_(voter(2)), '2026-12-30T12:00:00Z']);
+      sheet.appendRow(['c_dup000001', workIds[0], env.context.voterKey_(voter(2)), '2026-12-30T12:00:01Z']);
+      const mine = env.post({ action: 'myvotes', email: voter(2) }).data;
       assert.deepEqual(mine.voted, [workIds[0]]);
       assert.equal(mine.remaining, 4);
     });
@@ -370,10 +370,36 @@ describe('投票', () => {
     });
   });
 
-  test('無效的裝置識別', () => {
+  test('沒有 Email 或格式錯誤不能投票', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
-    assert.equal(vote(workIds[0], 'x').error, 'VALIDATION');
-    assert.equal(vote(workIds[0], 'abc def ghi').error, 'VALIDATION');
+    assert.equal(vote(workIds[0], '').error, 'EMAIL_REQUIRED');
+    assert.equal(env.post({ action: 'vote', work_id: workIds[0], voter_id: 'old-device-0001' }).error, 'EMAIL_REQUIRED');
+    assert.equal(vote(workIds[0], 'abc').error, 'VALIDATION');
+    assert.equal(env.sheets.Votes.getLastRow(), 1);
+  });
+
+  test('同一個 Email 換裝置、換大小寫仍是同一個人', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    for (let i = 0; i < 5; i++) vote(workIds[i], 'same@example.com');
+    assert.equal(vote(workIds[5], ' SAME@Example.com ').error, 'NO_VOTES_LEFT');
+    assert.equal(env.post({ action: 'myvotes', email: 'Same@example.com' }).data.voted.length, 5);
+    assert.equal(admin(env, 'overview').data.stats.voters, 1);
+  });
+
+  test('開啟名單檢查時，只有報名者能投票', () => {
+    importLuma(env, ['in@example.com']);
+    admin(env, 'setConfig', { patch: { voting_open: true, luma_check: true } });
+    const denied = vote(workIds[0], 'out@example.com');
+    assert.equal(denied.error, 'NOT_REGISTERED');
+    assert.match(denied.message, /投票$/);
+    assert.equal(env.post({ action: 'myvotes', email: 'out@example.com' }).error, 'NOT_REGISTERED');
+    assert.equal(vote(workIds[0], 'in@example.com').ok, true);
+  });
+
+  test('試算表不直接寫出投票者的 Email', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    vote(workIds[0], 'secret@example.com');
+    assert.doesNotMatch(JSON.stringify(env.sheets.Votes.rows), /secret/);
   });
 
   test('揭曉前不公開票數，揭曉後關閉投票並公布排名', () => {

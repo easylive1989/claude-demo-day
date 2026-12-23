@@ -1,7 +1,7 @@
 import { apiGet } from './api.js';
 import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene } from './ui.js';
-import { addPending, currentVotes, newVoteId } from './voter.js';
-import { votes, flushPending, syncFromServer } from './votesync.js';
+import { addPending, currentVotes, getVoterEmail, newVoteId } from './voter.js';
+import { votes, flushPending, signIn, syncFromServer } from './votesync.js';
 
 const workId = new URLSearchParams(location.search).get('id') || '';
 const loading = document.getElementById('loading');
@@ -59,7 +59,8 @@ function renderDock() {
   const votedHere = mine.voted.includes(work.work_id);
   let label = '投這件一票';
   let disabled = false;
-  let text = `你還有 ${remaining} 票`;
+  const email = getVoterEmail();
+  let text = email ? `你還有 ${remaining} 票` : `每人 ${total} 票，限報名者`;
 
   if (work.is_sample) {
     label = '範例不參加投票'; disabled = true; text = '這是主辦方的範例作品';
@@ -74,6 +75,10 @@ function renderDock() {
   }
   // 送出中的票畫面上已算進去；註明一下，讓人知道別急著關掉
   if (mine.pending.length) text += `（${mine.pending.length} 票送出中）`;
+
+  const canVote = state.voting_open && !state.reveal_triggered && !work.is_sample;
+  document.getElementById('voter').hidden = !(email && canVote);
+  document.getElementById('voter-email').textContent = email;
 
   voteBtn.textContent = label;
   voteBtn.disabled = disabled;
@@ -112,13 +117,75 @@ function celebrate(color) {
 }
 
 // 按下就先算投了：畫面立刻更新、放煙火，票在背景送出（見 votesync.js）
-voteBtn.addEventListener('click', () => {
-  if (voteBtn.disabled || !work || !state) return;
+function castVote() {
   celebrate(categoryOf(work.category).color);
-  addPending({ vote_id: newVoteId(), work_id: work.work_id, title: work.title, at: Date.now() });
+  addPending({ vote_id: newVoteId(), email: getVoterEmail(), work_id: work.work_id, title: work.title, at: Date.now() });
   renderDock();
   toast(`投好了，還有 ${currentVotes(state.votes_per_voter).remaining} 票`);
   flushPending();
+}
+
+voteBtn.addEventListener('click', () => {
+  if (voteBtn.disabled || !work || !state) return;
+  if (getVoterEmail()) castVote(); else askEmail(true);
+});
+
+// ---------- 投票用的 Email ----------
+
+const emailDialog = document.getElementById('email-dialog');
+const emailForm = document.getElementById('email-form');
+const emailInput = document.getElementById('email');
+const emailError = document.getElementById('email-error');
+const emailOk = document.getElementById('email-ok');
+let voteAfter = false; // 從投票按鈕來的，確認 Email 後直接投出這一票
+
+function showEmailError(message) {
+  emailError.textContent = message;
+  emailInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+function askEmail(thenVote) {
+  voteAfter = thenVote;
+  emailOk.textContent = thenVote ? '確認並投票' : '確認';
+  showEmailError('');
+  // 投稿時填過的 Email 直接帶入
+  let submitted = '';
+  try { submitted = JSON.parse(localStorage.getItem('demoday.profile') || '{}').email || ''; } catch { /* ignore */ }
+  emailInput.value = getVoterEmail() || submitted;
+  emailDialog.showModal();
+  emailInput.select();
+}
+
+emailInput.addEventListener('input', () => showEmailError(''));
+document.getElementById('email-cancel').addEventListener('click', () => emailDialog.close());
+document.getElementById('voter-change').addEventListener('click', () => askEmail(false));
+
+emailForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (emailOk.disabled) return;
+  const email = emailInput.value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showEmailError('Email 格式不正確'); return; }
+  const label = emailOk.textContent;
+  emailOk.disabled = true;
+  emailInput.readOnly = true;
+  emailOk.textContent = '確認中…';
+  try {
+    await signIn(email);
+  } catch (err) {
+    showEmailError(err.message);
+    return;
+  } finally {
+    emailOk.disabled = false;
+    emailInput.readOnly = false;
+    emailOk.textContent = label;
+  }
+  const cancelled = !emailDialog.open;
+  emailDialog.close();
+  renderDock();
+  if (!voteAfter || cancelled) return;
+  // 這個 Email 可能在別台裝置投過這件，或票已經用完
+  if (voteBtn.disabled) toast(voteBtn.textContent === '已投這件' ? '這個 Email 已經投過這件作品了' : note.textContent);
+  else castVote();
 });
 
 votes.addEventListener('change', () => renderDock());
