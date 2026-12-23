@@ -12,9 +12,50 @@ let rulesFilled = false;
 
 const call = (op, extra = {}) => apiPost({ action: 'admin', password, op, ...extra }, { retries: 1 });
 
+// 寫入期間讀到的 overview 可能是舊的，用 epoch 辨認並丟掉，避免畫面跳回舊狀態。
+let epoch = 0;
+let writing = 0;
+
+async function write(op, extra) {
+  epoch++;
+  writing++;
+  try {
+    return await call(op, extra);
+  } finally {
+    epoch++;
+    writing--;
+  }
+}
+
+/** 執行期間停用按鈕並顯示進行中的文字；alsoDisable 是要一起停用的其他按鈕。 */
+async function busy(btn, text, task, alsoDisable = []) {
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  const hadFocus = document.activeElement === btn;
+  const buttons = [btn, ...alsoDisable];
+  btn.style.minWidth = `${btn.offsetWidth}px`; // 文字變短時按鈕不縮小
+  btn.textContent = text;
+  btn.classList.add('is-busy');
+  btn.setAttribute('aria-busy', 'true');
+  for (const b of buttons) b.disabled = true;
+  try {
+    await task();
+  } finally {
+    if (btn.textContent === text) btn.textContent = label; // render() 可能已經換成新的文字
+    btn.classList.remove('is-busy');
+    btn.removeAttribute('aria-busy');
+    btn.style.minWidth = '';
+    for (const b of buttons) b.disabled = false;
+    if (hadFocus && document.activeElement === document.body) btn.focus({ preventScroll: true });
+  }
+}
+
+const submitButton = (form) => form.querySelector('button[type="submit"]');
+
 // ---------- 登入 ----------
 
 function showLogin(message) {
+  $('loader').hidden = true;
   $('panel').hidden = true;
   $('logout').hidden = true;
   $('tabs').hidden = true;
@@ -25,41 +66,42 @@ function showLogin(message) {
   $('password').focus();
 }
 
-$('login').addEventListener('submit', async (e) => {
+$('login').addEventListener('submit', (e) => {
   e.preventDefault();
-  const btn = e.target.querySelector('button[type="submit"]');
-  if (btn.disabled) return;
-  const label = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '登入中…';
-  $('login-error').hidden = true;
-  password = $('password').value;
-  try {
+  busy(submitButton(e.target), '登入中…', async () => {
+    $('login-error').hidden = true;
+    password = $('password').value;
     await load(true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
-  }
+  });
 });
 
 $('logout').addEventListener('click', () => {
   sessionStorage.removeItem(PW_KEY);
   password = '';
+  epoch++; // 還在路上的更新不要再把後台打開
   showLogin();
 });
 
 async function load(fromLogin = false) {
+  const startedAt = epoch;
+  const outdated = () => startedAt !== epoch || writing > 0;
   try {
-    data = await call('overview');
+    const fresh = await call('overview');
+    if (outdated()) return;
+    data = fresh;
   } catch (err) {
+    if (outdated()) return;
     if (err.code === 'UNAUTHORIZED') {
       sessionStorage.removeItem(PW_KEY);
       showLogin(fromLogin ? err.message : '');
+    } else if (!$('loader').hidden) {
+      showLoadError(err.message);
     } else {
       toast(err.message, 'error');
     }
     return;
   }
+  $('loader').hidden = true;
   sessionStorage.setItem(PW_KEY, password);
   $('login').hidden = true;
   $('panel').hidden = false;
@@ -67,6 +109,13 @@ async function load(fromLogin = false) {
   $('tabs').hidden = false;
   render();
 }
+
+function showLoadError(message) {
+  $('loading').textContent = message;
+  $('loading').classList.remove('visually-hidden');
+  $('reload').hidden = false;
+}
+$('reload').addEventListener('click', () => busy($('reload'), '載入中…', () => load()));
 
 // ---------- 現場／設定 切換 ----------
 
@@ -155,7 +204,7 @@ function renderWorks() {
   $('works-table').hidden = !works.length;
   $('works-empty').hidden = works.length > 0;
   $('works').replaceChildren(...works.map((w) => {
-    const update = (patch) => updateWork(w.work_id, patch);
+    const update = (patch) => updateWork(w.work_id, patch, row);
     const status = h('select', { 'aria-label': `${w.title} 的狀態`, onchange: (e) => update({ status: e.target.value }) },
       ...[['published', '上架'], ['hidden', '下架'], ['pending', '待審']].map(([v, label]) =>
         h('option', { value: v, selected: w.status === v }, label)));
@@ -165,7 +214,7 @@ function renderWorks() {
     });
     const sample = h('input', { type: 'checkbox', checked: w.is_sample, 'aria-label': `${w.title} 是範例`, onchange: (e) => update({ is_sample: e.target.checked }) });
     const bonus = h('input', { type: 'checkbox', checked: w.bonus, 'aria-label': `${w.title} 有加分`, onchange: (e) => update({ bonus: e.target.checked }) });
-    return h('tr', { class: w.status === 'published' ? '' : 'is-hidden' },
+    const row = h('tr', { class: w.status === 'published' ? '' : 'is-hidden' },
       h('td', { class: 'num' }, w.votes, w.rank ? h('span', { class: 'sub' }, `第 ${w.rank} 名`) : ''),
       h('td', { class: 'title' },
         h('a', { href: w.link_url, target: '_blank', rel: 'noopener noreferrer' }, w.title),
@@ -176,19 +225,23 @@ function renderWorks() {
       h('td', { class: 'marks' },
         h('label', {}, bonus, '加分'),
         h('label', {}, sample, '範例')));
+    return row;
   }));
 }
 
-async function updateWork(workId, patch) {
+async function updateWork(workId, patch, row) {
+  const controls = row.querySelectorAll('input, select');
+  row.setAttribute('aria-busy', 'true');
+  for (const el of controls) el.disabled = true;
   try {
-    await call('updateWork', { work_id: workId, patch });
+    await write('updateWork', { work_id: workId, patch });
     toast('已更新');
-    document.activeElement?.blur();
-    await load();
   } catch (err) {
     toast(err.message, 'error');
-    await load();
   }
+  await load(); // 成功或失敗都以後端的資料重畫
+  row.removeAttribute('aria-busy');
+  for (const el of controls) el.disabled = false;
 }
 
 // 主螢幕：只有一個螢幕時，直接在這一頁全螢幕播放，按 Esc 回到後台。
@@ -270,22 +323,30 @@ $('screen-cancel').addEventListener('click', () => $('screen-dialog').close());
 
 async function setConfig(patch, message) {
   try {
-    data = await call('setConfig', { patch });
+    data = await write('setConfig', { patch });
     toast(message);
     render();
+    return true;
   } catch (err) {
     toast(err.message, 'error');
+    return false;
   }
 }
 
+const FLOW_BUTTONS = ['sub-toggle', 'wall-toggle', 'vote-toggle', 'reveal-btn'].map($);
+/** 流程按鈕一次只處理一個，其他三個先停用。 */
+const flowBusy = (id, text, task) => busy($(id), text, task, FLOW_BUTTONS.filter((b) => b.id !== id));
+
 $('sub-toggle').addEventListener('click', () => {
   const open = !data.config.submission_open;
-  setConfig({ submission_open: open }, open ? '已開放投稿' : '已關閉投稿');
+  flowBusy('sub-toggle', open ? '開放中…' : '關閉中…',
+    () => setConfig({ submission_open: open }, open ? '已開放投稿' : '已關閉投稿'));
 });
 
 $('wall-toggle').addEventListener('click', () => {
   const open = !data.config.wall_open;
-  setConfig({ wall_open: open }, open ? '作品牆已公開' : '作品牆已關閉');
+  flowBusy('wall-toggle', open ? '公開中…' : '關閉中…',
+    () => setConfig({ wall_open: open }, open ? '作品牆已公開' : '作品牆已關閉'));
 });
 
 $('vote-toggle').addEventListener('click', () => {
@@ -294,19 +355,22 @@ $('vote-toggle').addEventListener('click', () => {
     toast('已經揭曉了，要先取消揭曉才能再開放投票', 'error');
     return;
   }
-  setConfig({ voting_open: open }, open ? '已開放投票' : '已關閉投票');
+  flowBusy('vote-toggle', open ? '開放中…' : '關閉中…',
+    () => setConfig({ voting_open: open }, open ? '已開放投票' : '已關閉投票'));
 });
 
-$('reveal-btn').addEventListener('click', async () => {
+$('reveal-btn').addEventListener('click', () => {
   const revealed = data.config.reveal_triggered;
   if (!revealed && !confirm('確定要揭曉結果嗎？投票會同時關閉，主螢幕會開始揭曉動畫。')) return;
-  try {
-    data = await call(revealed ? 'resetReveal' : 'reveal');
-    toast(revealed ? '已取消揭曉' : '開始揭曉');
-    render();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
+  flowBusy('reveal-btn', revealed ? '取消中…' : '揭曉中…', async () => {
+    try {
+      data = await write(revealed ? 'resetReveal' : 'reveal');
+      toast(revealed ? '已取消揭曉' : '開始揭曉');
+      render();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 });
 
 // ---------- 規則 ----------
@@ -329,19 +393,21 @@ function fillRules() {
   rulesFilled = true;
 }
 
-$('rules').addEventListener('submit', async (e) => {
+$('rules').addEventListener('submit', (e) => {
   e.preventDefault();
   const deadline = new Date($('submission_deadline').value);
   if (isNaN(deadline)) { toast('截止時間格式不正確', 'error'); return; }
-  await setConfig({
-    votes_per_voter: Number($('votes_per_voter').value),
-    max_works_per_submitter: Number($('max_works_per_submitter').value),
-    bonus_votes: Number($('bonus_votes').value),
-    submission_deadline: deadline.toISOString(),
-    allow_repeat: $('allow_repeat').checked,
-    luma_check: $('luma_check').checked,
-  }, '規則已儲存');
-  fillRules();
+  busy(submitButton(e.target), '儲存中…', async () => {
+    const saved = await setConfig({
+      votes_per_voter: Number($('votes_per_voter').value),
+      max_works_per_submitter: Number($('max_works_per_submitter').value),
+      bonus_votes: Number($('bonus_votes').value),
+      submission_deadline: deadline.toISOString(),
+      allow_repeat: $('allow_repeat').checked,
+      luma_check: $('luma_check').checked,
+    }, '規則已儲存');
+    if (saved) fillRules(); // 沒存成功就保留剛才填的內容
+  });
 });
 
 // ---------- Luma 名單 ----------
@@ -354,20 +420,22 @@ $('luma-text').addEventListener('input', () => {
   $('luma-preview').textContent = n ? `找到 ${n} 個 Email` : '';
 });
 
-$('luma').addEventListener('submit', async (e) => {
+$('luma').addEventListener('submit', (e) => {
   e.preventDefault();
   const emails = parseEmails($('luma-text').value);
   if (!emails.length) { toast('沒有找到任何 Email', 'error'); return; }
   if (!confirm(`要用這 ${emails.length} 個 Email 取代目前的名單嗎？`)) return;
-  try {
-    const res = await call('importLuma', { entries: emails.map((email) => ({ email })) });
-    toast(`已匯入 ${res.count} 筆`);
-    $('luma-text').value = '';
-    $('luma-preview').textContent = '';
-    await load();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
+  busy(submitButton(e.target), '匯入中…', async () => {
+    try {
+      const res = await write('importLuma', { entries: emails.map((email) => ({ email })) });
+      toast(`已匯入 ${res.count} 筆`);
+      $('luma-text').value = '';
+      $('luma-preview').textContent = '';
+      await load();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 });
 
 // ---------- 新增作品 ----------
@@ -378,31 +446,28 @@ $('add-open').addEventListener('click', () => {
 });
 $('add-cancel').addEventListener('click', () => $('add-dialog').close());
 
-$('add').addEventListener('submit', async (e) => {
+$('add').addEventListener('submit', (e) => {
   e.preventDefault();
-  const btn = e.target.querySelector('button[type="submit"]');
-  if (btn.disabled) return;
-  btn.disabled = true;
-  $('add-error').hidden = true;
-  try {
-    await call('addWork', {
-      title: $('add-title').value.trim(),
-      author_name: $('add-author').value.trim(),
-      link_url: $('add-url').value.trim(),
-      category: $('add-category').value,
-      is_sample: $('add-sample').checked,
-    });
-    $('add-dialog').close();
-    toast('已新增作品');
-    $('add-title').value = '';
-    $('add-url').value = '';
-    await load();
-  } catch (err) {
-    $('add-error').textContent = err.message;
-    $('add-error').hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
+  busy(submitButton(e.target), '新增中…', async () => {
+    $('add-error').hidden = true;
+    try {
+      await write('addWork', {
+        title: $('add-title').value.trim(),
+        author_name: $('add-author').value.trim(),
+        link_url: $('add-url').value.trim(),
+        category: $('add-category').value,
+        is_sample: $('add-sample').checked,
+      });
+      await load();
+      $('add-dialog').close();
+      toast('已新增作品');
+      $('add-title').value = '';
+      $('add-url').value = '';
+    } catch (err) {
+      $('add-error').textContent = err.message;
+      $('add-error').hidden = false;
+    }
+  });
 });
 
 // ---------- 寫入卡住警告 ----------

@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#faf9f5">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/clawd.css">
   <link rel="stylesheet" href="assets/css/admin.css">
   <script type="module" src="assets/js/admin.js"></script>
 </head>
@@ -25,6 +26,19 @@
   </header>
 
   <main>
+    <div class="loader" id="loader" role="status">
+      <svg class="clawd" viewBox="0 -6 200 88" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="0" y="78" width="200" height="2" fill="#b0aea5"/>
+        <g><rect x="16" y="48" width="1.5" height="4" fill="#6b6a63"/><rect x="16" y="46" width="3" height="3" fill="#d97757"/><rect x="4" y="54" width="21" height="24" fill="#827dbd"/><rect x="3" y="52" width="23" height="4" fill="#141413"/><rect x="9" y="60" width="11" height="13" fill="#faf9f5"/><rect x="12" y="62" width="5" height="2" fill="#141413"/><rect x="15" y="64" width="2" height="2" fill="#141413"/><rect x="13.5" y="66" width="2" height="2" fill="#141413"/><rect x="13.5" y="70" width="2" height="2" fill="#141413"/></g>
+        <g class="clawd-rocket"><rect x="169" y="12" width="3" height="5" fill="#d97757"/><rect x="169.5" y="18" width="2" height="2" fill="#d97757"/><rect x="170" y="22" width="1.5" height="1.5" fill="#d97757"/></g>
+        <g class="clawd-burst"><rect x="177.2" y="10.8" width="2.5" height="2.5" fill="#141413"/><rect x="183.0" y="10.5" width="3" height="3" fill="#141413"/><rect x="174.9" y="16.4" width="2.5" height="2.5" fill="#d97757"/><rect x="178.9" y="20.4" width="3" height="3" fill="#d97757"/><rect x="169.2" y="18.8" width="2.5" height="2.5" fill="#788c5d"/><rect x="169.0" y="24.5" width="3" height="3" fill="#788c5d"/><rect x="163.6" y="16.4" width="2.5" height="2.5" fill="#827dbd"/><rect x="159.1" y="20.4" width="3" height="3" fill="#827dbd"/><rect x="161.2" y="10.8" width="2.5" height="2.5" fill="#141413"/><rect x="155.0" y="10.5" width="3" height="3" fill="#141413"/><rect x="163.6" y="5.1" width="2.5" height="2.5" fill="#d97757"/><rect x="159.1" y="0.6" width="3" height="3" fill="#d97757"/><rect x="169.2" y="2.8" width="2.5" height="2.5" fill="#788c5d"/><rect x="169.0" y="-3.5" width="3" height="3" fill="#788c5d"/><rect x="174.9" y="5.1" width="2.5" height="2.5" fill="#827dbd"/><rect x="178.9" y="0.6" width="3" height="3" fill="#827dbd"/></g>
+        <g class="clawd-walker"><g fill="#d97757"><g class="clawd-leg-a"><rect x="34" y="72" width="3" height="6"/><rect x="52" y="72" width="3" height="6"/></g><g class="clawd-leg-b"><rect x="40" y="72" width="3" height="6"/><rect x="58" y="72" width="3" height="6"/></g></g><g class="clawd-body"><g fill="#d97757"><rect x="34" y="54" width="27" height="18"/><g class="clawd-arms-up"><rect x="31" y="48" width="3" height="15"/><rect x="34" y="48" width="3" height="3"/><rect x="61" y="48" width="3" height="15"/><rect x="58" y="48" width="3" height="3"/></g><g class="clawd-arms-down"><rect x="31" y="60" width="3" height="6"/><rect x="61" y="60" width="3" height="6"/></g></g><g class="clawd-eyes" fill="#141413"><rect x="37" y="60" width="3" height="3"/><rect x="55" y="60" width="3" height="3"/></g><g class="clawd-smile" fill="#141413"><rect x="36" y="60" width="1.5" height="1.5"/><rect x="37.5" y="61.5" width="2.5" height="1.5"/><rect x="40" y="60" width="1.5" height="1.5"/><rect x="53.5" y="60" width="1.5" height="1.5"/><rect x="55.0" y="61.5" width="2.5" height="1.5"/><rect x="57.5" y="60" width="1.5" height="1.5"/></g></g><g class="clawd-sweat" fill="#827dbd"><rect x="27" y="50" width="2" height="3" style="--dx:-5px"/><rect x="66" y="50" width="2" height="3" style="--dx:5px"/></g></g>
+        <g class="clawd-load"><rect x="16" y="48" width="1.5" height="4" fill="#6b6a63"/><rect x="16" y="46" width="3" height="3" fill="#d97757"/><rect x="4" y="54" width="21" height="24" fill="#788c5d"/><rect x="3" y="52" width="23" height="4" fill="#141413"/><rect x="9" y="60" width="11" height="13" fill="#faf9f5"/><rect x="12" y="62" width="5" height="2" fill="#141413"/><rect x="15" y="64" width="2" height="2" fill="#141413"/><rect x="13.5" y="66" width="2" height="2" fill="#141413"/><rect x="13.5" y="70" width="2" height="2" fill="#141413"/></g>
+      </svg>
+      <p class="loading visually-hidden" id="loading">載入中</p>
+      <button class="btn" type="button" id="reload" hidden>重新載入</button>
+    </div>
+
     <form id="login" class="form" hidden>
       <h1>登入後台</h1>
       <div class="field">

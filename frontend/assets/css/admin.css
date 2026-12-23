@@ -132,3 +132,15 @@
   .rules { margin-top: 0; }
   .rule:has([type='datetime-local']) { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------- 處理中 ---------- */
+.btn.is-busy { opacity: 1; cursor: progress; }
+.btn.is-busy::before {
+  content: ''; flex: none; width: 1em; height: 1em; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor;
+  animation: busy-spin 0.8s linear infinite;
+}
+@keyframes busy-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .btn.is-busy::before { animation: none; } }
+.admin-table tr[aria-busy] { opacity: 0.55; cursor: progress; }
+.loader .btn { margin-top: 1.2rem; }
