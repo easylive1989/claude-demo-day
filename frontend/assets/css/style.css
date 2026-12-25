@@ -556,6 +556,28 @@ body.is-locked { overflow: hidden; }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 .toast[data-kind='error'] { background: var(--danger); color: #ffffff; }
 
+.connection-notice {
+  position: fixed;
+  bottom: calc(1.2rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.connection-notice.is-visible { visibility: visible; }
+.site-header .connection-notice { position: static; transform: none; margin-inline: auto; padding-inline: 0.7rem; }
+.connection-notice:empty { display: none; }
+.is-work .site-header { gap: 0.5rem; }
+.is-work .site-header .btn { flex: none; }
+
 .loading { color: var(--ink-faint); padding: 2rem 0; }
 
 @media (prefers-reduced-motion: reduce) {

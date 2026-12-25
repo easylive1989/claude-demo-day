@@ -1,9 +1,11 @@
 import './emailhelp.js';
+import './connection.js';
 import { apiGet } from './api.js';
 import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene } from './ui.js';
-import { addPending, currentVotes, getVoterEmail, newVoteId } from './voter.js';
+import { addPending, currentVotes, getPending, getVoterEmail, newVoteId } from './voter.js';
 import { votes, flushPending, signIn, syncFromServer } from './votesync.js';
 
+const READ_TIMEOUT = 20000;
 const workId = new URLSearchParams(location.search).get('id') || '';
 const loading = document.getElementById('loading');
 const voteBtn = document.getElementById('vote-btn');
@@ -70,12 +72,12 @@ function renderDock() {
   } else if (!state.voting_open) {
     label = '投票尚未開放'; disabled = true; text = '20:00 開放投票，先試玩吧';
   } else if (votedHere && !state.allow_repeat) {
-    label = '已投這件'; disabled = true;
+    label = mine.pending.some((p) => p.work_id === work.work_id) ? '送出中…' : '已投這件'; disabled = true;
   } else if (remaining <= 0) {
     label = '票已用完'; disabled = true; text = `${total} 票都投完了，謝謝你`;
   }
-  // 送出中的票畫面上已算進去；註明一下，讓人知道別急著關掉
-  if (mine.pending.length) text += `（${mine.pending.length} 票送出中）`;
+  // 送出中的票還沒寫進後端，關掉頁面可能就不算了
+  if (mine.pending.length) text = `${mine.pending.length} 票送出中，請先不要關掉頁面`;
 
   const canVote = state.voting_open && !state.reveal_triggered && !work.is_sample;
   document.getElementById('voter').hidden = !(email && canVote);
@@ -117,12 +119,11 @@ function celebrate(color) {
   setTimeout(() => burst.remove(), 1700);
 }
 
-// 按下就先算投了：畫面立刻更新、放煙火，票在背景送出（見 votesync.js）
+// 按下就先更新畫面、放煙火，票在背景送出（見 votesync.js）；送到後才說「投好了」
 function castVote() {
   celebrate(categoryOf(work.category).color);
   addPending({ vote_id: newVoteId(), email: getVoterEmail(), work_id: work.work_id, title: work.title, at: Date.now() });
   renderDock();
-  toast(`投好了，還有 ${currentVotes(state.votes_per_voter).remaining} 票`);
   flushPending();
 }
 
@@ -190,6 +191,9 @@ emailForm.addEventListener('submit', async (e) => {
 });
 
 votes.addEventListener('change', () => renderDock());
+votes.addEventListener('sent', () => {
+  if (state && !getPending().length) toast(`投好了，還有 ${currentVotes(state.votes_per_voter).remaining} 票`);
+});
 votes.addEventListener('failed', async ({ detail }) => {
   const { item, error } = detail;
   renderDock();
@@ -199,7 +203,7 @@ votes.addEventListener('failed', async ({ detail }) => {
 
 async function refreshState() {
   try {
-    state = await apiGet('state');
+    state = await apiGet('state', {}, { timeout: READ_TIMEOUT });
     renderDock();
   } catch { /* 下次再試 */ }
 }
@@ -236,7 +240,7 @@ async function init() {
     return;
   }
   try {
-    [work, state] = await Promise.all([apiGet('work', { id: workId }), apiGet('state')]);
+    [work, state] = await Promise.all([apiGet('work', { id: workId }, { timeout: READ_TIMEOUT }), apiGet('state', {}, { timeout: READ_TIMEOUT })]);
   } catch (err) {
     loading.replaceChildren(
       err.code === 'NOT_FOUND' ? '找不到這件作品，可能已經下架。' : err.message,
@@ -253,3 +257,4 @@ init();
 // 等投票開放或揭曉時自動更新按鈕狀態
 setInterval(() => { if (!document.hidden && work) refreshState(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && work) refreshState(); });
+addEventListener('online', () => { if (work) refreshState(); });

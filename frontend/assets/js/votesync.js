@@ -1,5 +1,5 @@
 // 在背景把「送出中的票」送到後端，並在成功或失敗時通知頁面更新。
-// 頁面用 votes.addEventListener('change' | 'failed', ...) 接收通知。
+// 頁面用 votes.addEventListener('change' | 'sent' | 'failed', ...) 接收通知。
 import { apiPost } from './api.js';
 import { getVoterEmail, setVoterEmail, getPending, removePending, setLocalVotes } from './voter.js';
 
@@ -9,6 +9,7 @@ export const votes = new EventTarget();
 const TRANSIENT = new Set(['NETWORK', 'BUSY']);
 // 雖然回錯誤，但這件作品其實已經投到了
 const ALREADY_COUNTED = new Set(['ALREADY_VOTED']);
+const VOTE_TIMEOUT = 20000; // 網路卡住時不要一直等；重送帶同一個 vote_id，不會重複計票
 const RETRY_DELAYS = [4000, 10000, 20000, 30000];
 
 const inflight = new Map();
@@ -48,10 +49,11 @@ function send(item) {
   if (inflight.has(item.vote_id)) return inflight.get(item.vote_id);
   const task = apiPost(
     { action: 'vote', work_id: item.work_id, email: item.email, vote_id: item.vote_id },
-    { retries: 2, keepalive: true },
+    { retries: 2, keepalive: true, timeout: VOTE_TIMEOUT },
   ).then((result) => {
     removePending(item.vote_id);
     reconcile(result, item.email);
+    emit('sent', { item });
     return 'ok';
   }, async (err) => {
     if (TRANSIENT.has(err.code)) return 'retry';

@@ -1,9 +1,11 @@
+import './connection.js';
 import { apiGet } from './api.js';
 import { h, categoryOf, toast } from './ui.js';
 import { currentVotes, getVoterEmail } from './voter.js';
 import { mountTeaser } from './teaser.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
+const READ_TIMEOUT = 20000;
 const list = document.getElementById('works');
 const loader = document.getElementById('loader');
 const loading = document.getElementById('loading');
@@ -53,7 +55,9 @@ function renderWorks() {
   renderTeaser(!works);
   if (!works) { list.replaceChildren(); return; }
   const filter = filters.querySelector('input:checked').value;
-  const voted = new Set(currentVotes().voted);
+  const mine = currentVotes();
+  const voted = new Set(mine.voted);
+  const sending = new Set(mine.pending.map((p) => p.work_id));
   const shown = works.filter((w) => !filter || w.category === filter);
   document.getElementById('count').textContent = filter
     ? `此分類 ${shown.length} 件／全部 ${works.length} 件`
@@ -72,7 +76,8 @@ function renderWorks() {
   list.replaceChildren(...shown.map((w) => {
     const cat = categoryOf(w.category);
     let badge = null;
-    if (voted.has(w.work_id)) badge = h('span', { class: 'work-badge is-voted' }, '已投');
+    if (sending.has(w.work_id)) badge = h('span', { class: 'work-badge' }, '送出中');
+    else if (voted.has(w.work_id)) badge = h('span', { class: 'work-badge is-voted' }, '已投');
     else if (w.demo_table) badge = h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
     else if (w.is_sample) badge = h('span', { class: 'work-badge' }, '範例');
     return h('li', { class: 'work-row' },
@@ -86,7 +91,7 @@ function renderWorks() {
 
 async function fetchWorks() {
   try {
-    return await apiGet('works');
+    return await apiGet('works', {}, { timeout: READ_TIMEOUT });
   } catch (err) {
     if (err.code === 'WALL_CLOSED') return null;
     throw err;
@@ -95,7 +100,7 @@ async function fetchWorks() {
 
 async function refresh() {
   try {
-    const [nextWorks, nextState] = await Promise.all([fetchWorks(), apiGet('state')]);
+    const [nextWorks, nextState] = await Promise.all([fetchWorks(), apiGet('state', {}, { timeout: READ_TIMEOUT })]);
     works = nextWorks;
     state = nextState;
     loader.hidden = true;
@@ -119,3 +124,4 @@ votes.addEventListener('failed', ({ detail }) => {
 syncFromServer().then(flushPending);
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+addEventListener('online', refresh);
