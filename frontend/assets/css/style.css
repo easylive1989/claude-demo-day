@@ -234,6 +234,7 @@ h2 { font-size: var(--step-2); }
   color: var(--ink-soft);
   white-space: nowrap;
 }
+.work-badge.is-closed { margin-block: -0.3em; padding: 0.1em 0.75em; border-radius: 999px; background: var(--surface); font-size: 0.8125rem; }
 .work-badge.is-voted { color: var(--clay-text); }
 
 .empty {

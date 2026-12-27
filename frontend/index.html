@@ -8,7 +8,6 @@
   <meta name="theme-color" content="#faf9f5">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/teaser.css">
   <link rel="stylesheet" href="assets/css/clawd.css">
   <script type="module" src="assets/js/wall.js"></script>
 </head>
@@ -21,7 +20,7 @@
   <main>
     <div class="wall-intro">
       <h1>綻放你 2026 年<span style="white-space:nowrap">最絢爛的煙火</span></h1>
-      <p class="lede" id="lede" hidden>點開作品就能試玩，喜歡就用報名的 Email 投一票。每人 5 票，同一件作品只能投一次。</p>
+      <p class="lede" id="lede" hidden></p>
 
       <div class="status-line" id="status-line" aria-live="polite" hidden>
         <span class="pill" id="voting-pill">讀取中</span>
@@ -36,14 +35,6 @@
         <label class="choice" style="--spark: var(--plum)"><input type="radio" name="filter" value="other"><span class="spark" style="--spark: var(--plum)"></span>其他創意</label>
       </div>
     </div>
-
-    <section class="teaser" id="teaser" aria-labelledby="teaser-h" hidden>
-      <div class="teaser-scene" id="teaser-scene"></div>
-      <div class="teaser-text">
-        <h2 id="teaser-h"></h2>
-        <p id="teaser-note"></p>
-      </div>
-    </section>
 
     <ul class="works" id="works" aria-label="作品列表"></ul>
     <div class="loader" id="loader" role="status">

@@ -2,7 +2,6 @@ import './connection.js';
 import { apiGet } from './api.js';
 import { h, categoryOf, toast } from './ui.js';
 import { currentVotes, getVoterEmail } from './voter.js';
-import { mountTeaser } from './teaser.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
 const READ_TIMEOUT = 20000;
@@ -14,9 +13,9 @@ const filters = document.getElementById('filters');
 let works = []; // null 代表作品牆還沒公開
 let lineup = []; // 未公開時的投稿名單，只有名稱、作者、類型
 let state = null;
-let teaser = null;
 
-function votingText(s) {
+function statusText(s) {
+  if (!works) return ['作品牆尚未公開', ''];
   if (s.voting_open) return ['投票進行中', 'is-live'];
   if (s.voting_ended) return ['投票已結束', 'is-off'];
   return ['投票 20:00 開放', ''];
@@ -25,80 +24,62 @@ function votingText(s) {
 function renderStatus() {
   if (!state) return;
   const pill = document.getElementById('voting-pill');
-  const [text, cls] = votingText(state);
+  const [text, cls] = statusText(state);
   pill.textContent = text;
   pill.className = `pill ${cls}`;
   const { remaining } = currentVotes(state.votes_per_voter);
-  document.getElementById('my-votes').textContent = !state.voting_open ? ''
+  document.getElementById('my-votes').textContent = !works || !state.voting_open ? ''
     : getVoterEmail() ? `你還有 ${remaining} 票` : `每人 ${state.votes_per_voter} 票`;
   document.getElementById('submit-link').hidden = !state.submission_open;
 }
 
-/** 未公開時改放插圖；每 30 秒會重新整理，所以只掛載一次。 */
-function renderTeaser(closed) {
-  document.getElementById('teaser').hidden = !closed;
-  document.getElementById('status-line').hidden = closed;
-  if (closed) {
-    document.getElementById('teaser-h').textContent = lineup.length ? `已收到 ${lineup.length} 件作品` : '作品牆還沒公開';
-    document.getElementById('teaser-note').textContent = lineup.length
-      ? '都在發射筒裡等著升空。作品牆公開後，就能在這一頁試玩和投票。'
-      : '投稿成功的作品會先列在這裡，公開後就能試玩和投票。';
-    if (!teaser) teaser = mountTeaser(document.getElementById('teaser-scene'));
-  } else if (teaser) {
-    teaser.destroy();
-    teaser = null;
-  }
-}
-
-/** 未公開時的投稿名單：不能點，公開後才打得開。 */
-function renderLineup() {
-  list.setAttribute('aria-label', '已投稿的作品');
-  list.replaceChildren(...lineup.map((w) => {
-    const cat = categoryOf(w.category);
-    return h('li', { class: 'work-row' }, h('div', {},
-      h('span', { class: 'spark', style: `--spark: ${cat.color}`, 'aria-hidden': 'true' }),
-      h('span', { class: 'work-title' }, w.title),
-      h('span', { class: 'work-meta' }, `${w.author_name}・${cat.label}`)));
-  }));
-}
-
+/** 未公開與公開後用同一個版面；未公開時作品不能點，右邊標「尚未公開」。 */
 function renderWorks() {
-  document.getElementById('lede').hidden = !works;
-  filters.hidden = !works;
-  renderTeaser(!works);
-  if (!works) { renderLineup(); return; }
-  list.setAttribute('aria-label', '作品列表');
-  const filter = filters.querySelector('input:checked').value;
-  const mine = currentVotes();
-  const voted = new Set(mine.voted);
-  const sending = new Set(mine.pending.map((p) => p.work_id));
-  const shown = works.filter((w) => !filter || w.category === filter);
-  document.getElementById('count').textContent = filter
-    ? `此分類 ${shown.length} 件／全部 ${works.length} 件`
-    : `共 ${works.length} 件作品`;
+  const open = Boolean(works);
+  const all = works || lineup;
+  document.getElementById('lede').hidden = false;
+  document.getElementById('status-line').hidden = false;
+  document.getElementById('lede').textContent = open
+    ? `點開作品就能試玩，喜歡就用報名的 Email 投一票。每人 ${state.votes_per_voter} 票，${state.allow_repeat ? '同一件作品可以重複投' : '同一件作品只能投一次'}。`
+    : '投稿成功的作品會先列在這裡。作品牆公開後，點開就能試玩和投票。';
+  filters.hidden = false;
+  list.setAttribute('aria-label', open ? '作品列表' : '已投稿的作品');
 
-  if (!works.length) {
-    list.replaceChildren(h('li', { class: 'empty' },
-      '還沒有作品。第一個投稿的人會出現在這裡，',
-      h('a', { href: 'submit.html' }, '來投稿吧'), '。'));
+  const filter = filters.querySelector('input:checked').value;
+  const shown = all.filter((w) => !filter || w.category === filter);
+  document.getElementById('count').textContent = filter
+    ? `此分類 ${shown.length} 件／全部 ${all.length} 件`
+    : `共 ${all.length} 件作品`;
+
+  if (!all.length) {
+    list.replaceChildren(h('li', { class: 'empty' }, state.submission_open
+      ? ['還沒有作品。第一個投稿的人會出現在這裡，', h('a', { href: 'submit.html' }, '來投稿吧'), '。']
+      : '還沒有作品。'));
     return;
   }
   if (!shown.length) {
     list.replaceChildren(h('li', { class: 'empty' }, '這個類型還沒有作品。'));
     return;
   }
+
+  const mine = currentVotes();
+  const voted = new Set(mine.voted);
+  const sending = new Set(mine.pending.map((p) => p.work_id));
+  const badgeOf = (w) => {
+    if (!open) return h('span', { class: 'work-badge is-closed' }, '尚未公開');
+    if (sending.has(w.work_id)) return h('span', { class: 'work-badge' }, '送出中');
+    if (voted.has(w.work_id)) return h('span', { class: 'work-badge is-voted' }, '已投');
+    if (w.demo_table) return h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
+    if (w.is_sample) return h('span', { class: 'work-badge' }, '範例');
+    return h('span');
+  };
   list.replaceChildren(...shown.map((w) => {
     const cat = categoryOf(w.category);
-    let badge = null;
-    if (sending.has(w.work_id)) badge = h('span', { class: 'work-badge' }, '送出中');
-    else if (voted.has(w.work_id)) badge = h('span', { class: 'work-badge is-voted' }, '已投');
-    else if (w.demo_table) badge = h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
-    else if (w.is_sample) badge = h('span', { class: 'work-badge' }, '範例');
     return h('li', { class: 'work-row' },
-      h('a', { href: `work.html?id=${encodeURIComponent(w.work_id)}` },
+      h(open ? 'a' : 'div', open ? { href: `work.html?id=${encodeURIComponent(w.work_id)}` } : {},
         h('span', { class: 'spark', style: `--spark: ${cat.color}`, 'aria-hidden': 'true' }),
         h('span', { class: 'work-title' }, w.title),
-        badge || h('span'),
+        badgeOf(w),
         h('span', { class: 'work-meta' }, `${w.author_name}・${cat.label}`)));
   }));
 }
