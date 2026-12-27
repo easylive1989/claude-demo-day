@@ -323,6 +323,8 @@ describe('審核', () => {
     assert.equal(wall().open, true);
     assert.equal(wall().lineup, undefined);
     assert.deepEqual(wall().works.map((w) => w.title), ['範例', '通過的']);
+    assert.deepEqual(wall().pending, [{ title: '我的煙火', author_name: wall().pending[0].author_name, category: 'fireworks' }], '待審的只給名稱，不給編號與連結');
+    assert.deepEqual(env.get({ action: 'works' }).data.map((w) => w.title), ['範例', '通過的'], '主螢幕不播待審的');
   });
 
   test('不通過的作品頁說明原因，不洩漏作品內容', () => {
@@ -331,6 +333,17 @@ describe('審核', () => {
     const res = env.get({ action: 'work', id });
     assert.equal(res.error, 'WORK_REJECTED');
     assert.equal(res.data, undefined);
+  });
+
+  test('公開後審核，會從審核中變成可以試玩或移除', () => {
+    const a = submit(env).data.work_id;
+    const b = submit(env, { email: 'b@example.com', title: '第二件' }).data.work_id;
+    admin(env, 'setConfig', { patch: { wall_open: true } });
+    assert.equal(wall().pending.length, 2);
+    review(a, 'published');
+    review(b, 'hidden');
+    assert.deepEqual(wall().pending, []);
+    assert.deepEqual(wall().works.map((w) => w.work_id), [a]);
   });
 
   test('不通過的不佔件數，可以重投', () => {
