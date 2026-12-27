@@ -335,12 +335,6 @@ h2 { font-size: var(--step-2); }
 .review-steps strong { display: block; font-weight: 600; }
 .review-steps span { color: var(--ink-soft); font-size: var(--step--1); }
 
-.success {
-  display: grid;
-  gap: 1.5rem;
-  margin-top: 1.6rem;
-  max-width: 34rem;
-}
 .qr {
   width: 180px;
   border-radius: var(--radius-s);
@@ -362,11 +356,6 @@ h2 { font-size: var(--step-2); }
 }
 .facts dt { display: inline; color: var(--ink-faint); }
 .facts dd { display: inline; margin: 0 0 0 0.4em; color: var(--ink); }
-.table-no {
-  font-family: var(--font-display);
-  font-size: var(--step-2);
-  color: var(--clay-text);
-}
 
 .preview {
   margin-top: 1.4rem;
@@ -605,11 +594,10 @@ body.is-locked { overflow: hidden; }
   .is-work .brand small { display: none; }
   .is-work main { padding-top: 0.5rem; padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
 
-  /* 標題一行，類型、作者、桌號併成下面一行 */
+  /* 標題一行，類型、作者併成下面一行 */
   .is-work .work-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.9rem; margin-top: 0.3rem; }
   .is-work .work-head h1 { order: -1; width: 100%; font-size: 1.6rem; }
   .is-work .facts { gap: 0.15rem 0.9rem; font-size: var(--step--1); }
-  .is-work .table-no { font-size: var(--step-0); }
 
   .is-work .preview { margin-top: 0.6rem; }
   /* 作品區剛好填滿剩下的高度，標題一行或兩行都一樣；螢幕太矮時至少留 17rem，改用捲動 */

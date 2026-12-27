@@ -67,7 +67,6 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   font-size: 2.3vh; color: var(--ink-soft);
 }
 .np-category .spark { width: 1.4vh; height: 1.4vh; }
-#np-table { font-weight: 600; margin-left: 1.2vw; }
 .np-author { font-size: 2.8vh; color: var(--ink-soft); }
 .np-count { font-size: 1.8vh; color: var(--ink-faint); margin-top: 0.6vh; }
 .progress {

@@ -87,7 +87,6 @@ function showEmpty() {
   $('np-title').textContent = collecting ? '作品募集中' : '作品即將公開';
   $('np-author').textContent = collecting ? '掃描右邊的 QR Code 投稿你的作品' : '先掃描右邊的 QR Code，公開後就能試玩和投票';
   $('np-category-label').textContent = '';
-  $('np-table').textContent = '';
   $('np-count').textContent = '';
   // 沒作品時每 20 秒放一次煙火
   timer = setTimeout(async () => {
@@ -104,7 +103,6 @@ function showWork(i) {
   document.querySelector('.stage').style.setProperty('--spark', cat.color);
   $('np-category').style.setProperty('--spark', cat.color);
   $('np-category-label').textContent = w.is_sample ? `${cat.label}・主辦方範例` : cat.label;
-  $('np-table').textContent = w.demo_table ? `Demo 桌 ${w.demo_table}` : '';
   $('np-title').textContent = w.title;
   $('np-author').textContent = w.author_name;
   $('np-count').textContent = `${idx + 1} / ${works.length}`;

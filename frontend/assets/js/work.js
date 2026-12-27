@@ -23,10 +23,6 @@ function renderWork() {
   document.getElementById('title').textContent = work.title;
   document.getElementById('play-title').textContent = work.title;
   document.getElementById('author').textContent = work.author_name;
-  if (work.demo_table) {
-    document.getElementById('table').textContent = work.demo_table;
-    document.getElementById('table-wrap').hidden = false;
-  }
   if (isArtifact(work.link_url)) showArtifact();
   else document.getElementById('frame').src = work.link_url;
   document.getElementById('open-link').href = work.link_url;

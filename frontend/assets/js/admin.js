@@ -331,10 +331,6 @@ function renderWorks() {
     const back = h('button', {
       class: 'review-back', type: 'button', disabled: moving, 'aria-label': `把「${w.title}」改回待審`, onclick: () => review(w, 'pending'),
     }, moving ? '處理中…' : '改回待審');
-    const table = h('input', {
-      type: 'text', value: w.demo_table, maxlength: 20, 'aria-label': `${w.title} 的 Demo 桌`,
-      onchange: (e) => update({ demo_table: e.target.value }),
-    });
     const sample = h('input', { type: 'checkbox', checked: w.is_sample, 'aria-label': `${w.title} 是範例`, onchange: (e) => update({ is_sample: e.target.checked }) });
     const bonus = h('input', { type: 'checkbox', checked: w.bonus, 'aria-label': `${w.title} 有加分`, onchange: (e) => update({ bonus: e.target.checked }) });
     const row = h('tr', { class: w.status === 'published' ? '' : 'is-hidden' },
@@ -343,7 +339,6 @@ function renderWorks() {
         h('a', { href: w.link_url, target: '_blank', rel: 'noopener noreferrer' }, w.title),
         h('span', { class: 'sub' }, `${categoryOf(w.category).label}，${formatTime(w.submitted_at)}`)),
       h('td', { class: 'who' }, w.author_name, h('span', { class: 'sub' }, w.email)),
-      h('td', { class: 'table-cell' }, table),
       h('td', { class: 'status-cell' }, h('span', { class: 'review-state' }, w.status === 'published' ? '通過' : '不通過'), back),
       h('td', { class: 'marks' },
         h('label', {}, bonus, '加分'),

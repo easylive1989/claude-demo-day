@@ -69,7 +69,6 @@ function renderWorks() {
     if (!open) return h('span', { class: 'work-badge is-closed' }, w.pending ? '審核中' : '尚未公開');
     if (sending.has(w.work_id)) return h('span', { class: 'work-badge' }, '送出中');
     if (voted.has(w.work_id)) return h('span', { class: 'work-badge is-voted' }, '已投');
-    if (w.demo_table) return h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
     if (w.is_sample) return h('span', { class: 'work-badge' }, '範例');
     return h('span');
   };

@@ -614,11 +614,12 @@ describe('管理後台', () => {
     });
   });
 
-  test('修改作品桌號與狀態', () => {
+  test('修改作品名稱與狀態', () => {
     admin(env, 'setConfig', { patch: { luma_check: false } });
     const id = submitApproved(env);
-    admin(env, 'updateWork', { work_id: id, patch: { demo_table: '3' } });
-    assert.equal(env.get({ action: 'work', id }).data.demo_table, '3');
+    admin(env, 'updateWork', { work_id: id, patch: { title: '新名稱' } });
+    assert.equal(env.get({ action: 'work', id }).data.title, '新名稱');
+    assert.equal(env.sheets.Works.getRange(1, 8, 1, 1).getValues()[0][0], 'demo_table', '試算表欄位順序不能變');
     admin(env, 'updateWork', { work_id: id, patch: { status: 'hidden' } });
     assert.equal(env.get({ action: 'work', id }).error, 'WORK_REJECTED');
     assert.equal(admin(env, 'updateWork', { work_id: id, patch: { status: 'weird' } }).error, 'VALIDATION');

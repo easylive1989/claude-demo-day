@@ -138,7 +138,6 @@ function readWorks_() {
   return openTable_(SHEETS.WORKS).all().map((w) => Object.assign(w, {
     is_sample: toBool_(w.is_sample),
     bonus: toBool_(w.bonus),
-    demo_table: String(w.demo_table || ''),
   }));
 }
 
@@ -149,7 +148,6 @@ function publicWork_(w) {
     author_name: w.author_name,
     category: w.category,
     link_url: w.link_url,
-    demo_table: w.demo_table,
     is_sample: w.is_sample,
     bonus: w.bonus,
     submitted_at: w.submitted_at,
@@ -168,7 +166,7 @@ function listPublicWorks_() {
   return works;
 }
 
-/** 作品牆：未公開時不給清單。單件作品（投稿者手上的連結與 QR Code）不受影響。 */
+/** 作品牆：未公開時不給清單。單件作品（連結與主螢幕的 QR Code）不受影響。 */
 function getWall_() {
   if (!isWallOpen_(readConfig_())) throw new AppError_('WALL_CLOSED', '作品牆還沒公開');
   return listPublicWorks_();
@@ -203,7 +201,7 @@ function invalidateWorks_() {
 function getPublicWork_(workId) {
   const work = listPublicWorks_().find((w) => w.work_id === workId);
   if (work) return work;
-  // 投稿者手上已經有 QR Code，待審或不通過時要說明原因，不要只說找不到
+  // 有人可能已經有連結，待審或不通過時要說明原因，不要只說找不到
   const own = readWorks_().find((w) => w.work_id === workId);
   if (own && own.status === 'pending') {
     throw new AppError_('WORK_PENDING', '這件作品還在審核，通過後就能試玩。');
@@ -541,11 +539,6 @@ function adminUpdateWork_(body) {
     if (WORK_STATUS.indexOf(patch.status) < 0) throw new AppError_('VALIDATION', '狀態無效');
     clean.status = patch.status;
   }
-  if ('demo_table' in patch) {
-    const t = String(patch.demo_table || '').trim();
-    if (t.length > LIMITS.demo_table) throw new AppError_('VALIDATION', 'Demo 桌號太長');
-    clean.demo_table = t;
-  }
   if ('title' in patch) clean.title = requireText_(patch.title, '作品名稱', LIMITS.title);
   if ('author_name' in patch) clean.author_name = requireText_(patch.author_name, '姓名／暱稱', LIMITS.name);
   if ('link_url' in patch) clean.link_url = requireUrl_(patch.link_url);
@@ -574,7 +567,7 @@ function adminAddWork_(body) {
     category: optionalCategory_(body.category),
     link_url: requireUrl_(body.link_url),
     status: 'published',
-    demo_table: String(body.demo_table || '').trim().slice(0, LIMITS.demo_table),
+    demo_table: '',
     is_sample: toBool_(body.is_sample),
     bonus: false,
     submitted_at: now_().toISOString(),

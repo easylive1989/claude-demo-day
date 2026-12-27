@@ -1,7 +1,6 @@
 import './emailhelp.js';
 import { apiGet, apiPost } from './api.js';
-import { workUrl } from './config.js';
-import { qrSvg, toast, isArtifact, formatDeadline } from './ui.js';
+import { toast, isArtifact, formatDeadline } from './ui.js';
 
 const PROFILE_KEY = 'demoday.profile';
 const ATTEMPT_KEY = 'demoday.submitting';
@@ -170,7 +169,6 @@ form.addEventListener('submit', async (event) => {
 
 function showSuccess(result) {
   document.getElementById('success-lede').textContent = `「${result.title}」已經排進審核。`;
-  document.getElementById('success-qr').innerHTML = qrSvg(workUrl(result.work_id));
   document.getElementById('form-section').hidden = true;
   document.getElementById('success-section').hidden = false;
   window.scrollTo({ top: 0 });

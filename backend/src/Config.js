@@ -11,6 +11,7 @@ const SHEETS = {
   WORKS: {
     name: 'Works',
     headers: [
+      // demo_table 已經不用，欄位要留著，刪掉會讓試算表後面的欄位錯位
       'work_id', 'submitter_id', 'title', 'author_name', 'category', 'link_url',
       'status', 'demo_table', 'is_sample', 'bonus', 'submitted_at',
     ],
@@ -57,7 +58,6 @@ const LIMITS = {
   name: 30,
   email: 120,
   url: 500,
-  demo_table: 20,
 };
 
 const CACHE_KEYS = {
