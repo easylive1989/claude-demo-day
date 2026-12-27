@@ -12,7 +12,6 @@ const filters = document.getElementById('filters');
 
 let works = []; // null 代表作品牆還沒公開
 let lineup = []; // 未公開時的投稿名單，只有名稱、作者、類型
-let pending = []; // 公開後還在審核的，欄位同上
 let state = null;
 
 function statusText(s) {
@@ -37,7 +36,7 @@ function renderStatus() {
 /** 未公開與公開後用同一個版面；未公開時作品不能點，右邊標「尚未公開」。 */
 function renderWorks() {
   const open = Boolean(works);
-  const all = open ? [...works, ...pending] : lineup; // 審核中的排最後
+  const all = works || lineup;
   document.getElementById('lede').hidden = false;
   document.getElementById('status-line').hidden = false;
   document.getElementById('lede').textContent = open
@@ -50,7 +49,7 @@ function renderWorks() {
   const shown = all.filter((w) => !filter || w.category === filter);
   document.getElementById('count').textContent = filter
     ? `此分類 ${shown.length} 件／全部 ${all.length} 件`
-    : `共 ${all.length} 件作品${pending.length ? `，${pending.length} 件審核中` : ''}`;
+    : `共 ${all.length} 件作品`;
 
   if (!all.length) {
     list.replaceChildren(h('li', { class: 'empty' }, state.submission_open
@@ -68,7 +67,6 @@ function renderWorks() {
   const sending = new Set(mine.pending.map((p) => p.work_id));
   const badgeOf = (w) => {
     if (!open) return h('span', { class: 'work-badge is-closed' }, '尚未公開');
-    if (!w.work_id) return h('span', { class: 'work-badge is-closed' }, '審核中');
     if (sending.has(w.work_id)) return h('span', { class: 'work-badge' }, '送出中');
     if (voted.has(w.work_id)) return h('span', { class: 'work-badge is-voted' }, '已投');
     if (w.demo_table) return h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
@@ -78,7 +76,7 @@ function renderWorks() {
   list.replaceChildren(...shown.map((w) => {
     const cat = categoryOf(w.category);
     return h('li', { class: 'work-row' },
-      h(w.work_id ? 'a' : 'div', w.work_id ? { href: `work.html?id=${encodeURIComponent(w.work_id)}` } : {},
+      h(open ? 'a' : 'div', open ? { href: `work.html?id=${encodeURIComponent(w.work_id)}` } : {},
         h('span', { class: 'spark', style: `--spark: ${cat.color}`, 'aria-hidden': 'true' }),
         h('span', { class: 'work-title' }, w.title),
         badgeOf(w),
@@ -91,7 +89,6 @@ async function refresh() {
     const [wall, nextState] = await Promise.all(['wall', 'state'].map((action) => apiGet(action, {}, { timeout: READ_TIMEOUT })));
     works = wall.open ? wall.works : null;
     lineup = wall.lineup || [];
-    pending = wall.pending || [];
     state = nextState;
     loader.hidden = true;
     renderStatus();

@@ -173,7 +173,7 @@ function renderFlow() {
   const subOpen = data.submission_open_effective;
   const next = nextStep();
   const waiting = pendingWorks().length;
-  const shown = `${c.wall_open ? '顯示' : '公開後顯示'} ${data.stats.published} 件${waiting ? `，另有 ${waiting} 件標「審核中」` : ''}`;
+  const shown = `${c.wall_open ? '顯示' : '公開後顯示'} ${data.stats.published} 件${waiting ? '，待審的不會出現' : ''}`;
   $('flow-h').textContent = next.title;
   $('sub-when').textContent = `${formatTime(c.submission_deadline)} 截止`;
   $('wall-when').textContent = c.wall_auto_open ? `${formatTime(c.wall_opens_at)} 自動公開` : '不會自動公開';
@@ -288,7 +288,7 @@ function renderReview() {
   if (next === reviewDrawn) return;
   reviewDrawn = next;
 
-  $('review-note').textContent = waiting.length ? `${waiting.length} 件，審核通過才能試玩和投票`
+  $('review-note').textContent = waiting.length ? `${waiting.length} 件，審核通過才會出現在作品牆`
     : data.stats.works ? '都審完了，有新投稿會出現在這裡' : '有人投稿後會出現在這裡';
 
   const last = lastReview && data.works.find((w) => w.work_id === lastReview.id && w.status === lastReview.to);

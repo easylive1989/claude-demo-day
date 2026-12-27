@@ -176,17 +176,12 @@ function getWall_() {
 
 /**
  * 作品牆頁面用。未公開時只給投稿名單：名稱、作者、類型，含待審、不含「不通過」。
- * 公開後，待審的另外放在 pending，讓投稿者知道有收到。
- * 名單都不給作品編號與網址，沒辦法從這裡打開作品。
+ * 不給作品編號與網址，公開前沒辦法從這裡打開作品。
  */
 function getWallOrLineup_() {
   return isWallOpen_(readConfig_())
-    ? { open: true, works: listPublicWorks_(), pending: listLineup_().filter((w) => w.pending).map(lineupEntry_) }
-    : { open: false, lineup: listLineup_().map(lineupEntry_) };
-}
-
-function lineupEntry_(w) {
-  return { title: w.title, author_name: w.author_name, category: w.category };
+    ? { open: true, works: listPublicWorks_() }
+    : { open: false, lineup: listLineup_() };
 }
 
 function listLineup_() {
@@ -196,7 +191,7 @@ function listLineup_() {
   const lineup = readWorks_()
     .filter((w) => w.status !== 'hidden' && !w.is_sample)
     .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)))
-    .map((w) => Object.assign(lineupEntry_(w), { pending: w.status === 'pending' }));
+    .map((w) => ({ title: w.title, author_name: w.author_name, category: w.category }));
   cache.put(CACHE_KEYS.lineup, JSON.stringify(lineup), 30);
   return lineup;
 }
