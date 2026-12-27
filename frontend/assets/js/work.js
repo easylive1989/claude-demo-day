@@ -244,7 +244,7 @@ async function init() {
   } catch (err) {
     loading.replaceChildren(
       err.code === 'NOT_FOUND' ? '找不到這件作品，可能已經下架。' : err.message,
-      ' ', h('a', { href: './' }, '回作品牆'));
+      ' ', err.code === 'WORK_REJECTED' ? h('a', { href: 'submit.html' }, '重新投稿') : h('a', { href: './' }, '回作品牆'));
     return;
   }
   renderWork();

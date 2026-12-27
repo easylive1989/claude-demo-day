@@ -34,7 +34,7 @@ const DEFAULT_CONFIG = {
   votes_per_voter: 5,
   allow_repeat: false,
   submission_open: true,
-  submission_deadline: '2026-12-30T20:00:00+08:00',
+  submission_deadline: '2026-12-30T00:00:00+08:00',
   wall_open: false,
   voting_open: false,
   voting_ended: false, // 開放過又關閉；用來分辨「還沒開放」和「已結束」

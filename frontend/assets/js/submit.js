@@ -1,7 +1,7 @@
 import './emailhelp.js';
 import { apiGet, apiPost } from './api.js';
 import { workUrl } from './config.js';
-import { qrSvg, toast, isArtifact } from './ui.js';
+import { qrSvg, toast, isArtifact, formatDeadline } from './ui.js';
 
 const PROFILE_KEY = 'demoday.profile';
 const ATTEMPT_KEY = 'demoday.submitting';
@@ -80,6 +80,8 @@ function showClosed(message) {
 }
 
 apiGet('state').then((state) => {
+  const deadline = formatDeadline(state.submission_deadline);
+  if (deadline) document.getElementById('deadline').textContent = `，${deadline}截止`;
   if (!state.submission_open) showClosed(`投稿已截止。${state.wall_open ? '你還是可以到作品牆試玩和投票。' : ''}`);
 }).catch(() => { /* 讀不到狀態時仍允許送出，由後端把關 */ });
 

@@ -1,6 +1,6 @@
 import { apiGet } from './api.js';
 import { SITE_BASE, workUrl } from './config.js';
-import { h, categoryOf, qrSvg, isArtifact, clawdScene } from './ui.js';
+import { h, categoryOf, qrSvg, isArtifact, clawdScene, formatDeadline } from './ui.js';
 import { mountDisplayPicker, enterFullscreen } from './displays.js';
 import { FireworksStage, ClapDetector } from './fireworks.js';
 
@@ -60,7 +60,7 @@ function renderChip() {
   if (offline) text = '連線中斷，使用暫存作品繼續輪播';
   else if (paused && body.dataset.mode === 'rotation') text = '已暫停（按 P 繼續）';
   else if (state?.voting_open) text = `投票進行中，每人 ${state.votes_per_voter} 票`;
-  else if (state?.submission_open) text = '投稿開放中，20:00 截止';
+  else if (state?.submission_open) text = `投稿開放中，${formatDeadline(state.submission_deadline)}截止`;
   $('status-chip').textContent = text;
 }
 

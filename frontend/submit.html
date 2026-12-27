@@ -18,7 +18,7 @@
   <main id="main">
     <section id="form-section">
       <h1>投稿你的作品</h1>
-      <p class="lede">新年煙火、互動小遊戲，或任何你用 Claude 做的東西都可以。每人限投 1 件，12/30 晚上 8 點截止。</p>
+      <p class="lede">新年煙火、互動小遊戲，或任何你用 Claude 做的東西都可以。每人限投 1 件<span id="deadline"></span>。</p>
       <ol class="steps">
         <li>先把作品部署到網路上（GitHub Pages、Vercel、Claude Artifact 分享連結都行）。</li>
         <li>貼上作品網址送出就完成。審核通過後，會在作品牆公開時一起上架。</li>
@@ -77,7 +77,7 @@
       <p class="lede" id="success-lede"></p>
       <ol class="review-steps">
         <li class="is-done"><strong>已收到作品</strong><span>作品名稱會先出現在投稿列表</span></li>
-        <li><strong>等待主辦方審核</strong><span>確認連結打得開、內容適合現場播放</span></li>
+        <li><strong>等待主辦方審核</strong><span>確認連結打得開、內容適合現場播放；沒通過的話，截止前可以重新投稿</span></li>
         <li><strong>作品牆公開後上架</strong><span>審核通過的作品，大家就能試玩和投票</span></li>
       </ol>
       <div class="success">

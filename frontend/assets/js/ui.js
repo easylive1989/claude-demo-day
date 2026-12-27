@@ -87,3 +87,14 @@ export function clawdScene() {
 }
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 截止時間，一律用台北時間。半夜 12 點容易看錯一天，所以補上前一天的說法。 */
+export function formatDeadline(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return '';
+  const fmt = (date, opts) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', ...opts }).format(date);
+  const day = (date) => fmt(date, { month: 'numeric', day: 'numeric' });
+  const time = fmt(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const midnight = time === '00:00' ? `（${day(new Date(d - 60000))} 晚上 12 點）` : ' ';
+  return `${day(d)} ${time}${midnight}`;
+}

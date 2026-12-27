@@ -186,9 +186,13 @@ function invalidateWorks_() {
 function getPublicWork_(workId) {
   const work = listPublicWorks_().find((w) => w.work_id === workId);
   if (work) return work;
-  // 投稿者手上已經有 QR Code，待審時要說明原因，不要只說找不到
-  if (readWorks_().some((w) => w.work_id === workId && w.status === 'pending')) {
+  // 投稿者手上已經有 QR Code，待審或不通過時要說明原因，不要只說找不到
+  const own = readWorks_().find((w) => w.work_id === workId);
+  if (own && own.status === 'pending') {
     throw new AppError_('WORK_PENDING', '這件作品還在審核，通過後就能試玩。');
+  }
+  if (own && own.status === 'hidden') {
+    throw new AppError_('WORK_REJECTED', '這件作品沒有通過審核。如果是你的作品，投稿截止前可以重新投稿。');
   }
   throw new AppError_('NOT_FOUND', '找不到這件作品');
 }

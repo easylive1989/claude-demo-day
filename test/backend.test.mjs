@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createGasEnv } from './gas-env.mjs';
 
 const PW = 'secret123';
-const BEFORE_DEADLINE = '2026-12-30T11:00:00Z'; // 19:00 台北
-const AFTER_DEADLINE = '2026-12-30T12:00:01Z'; // 20:00:01 台北
+const BEFORE_DEADLINE = '2026-12-29T15:00:00Z'; // 12/29 23:00 台北
+const AFTER_DEADLINE = '2026-12-29T16:00:01Z'; // 12/30 00:00:01 台北
 
 function makeEnv() {
   const env = createGasEnv({ properties: { ADMIN_PASSWORD: PW } });
@@ -277,6 +277,14 @@ describe('審核', () => {
     assert.deepEqual(wall().works.map((w) => w.title), ['範例', '通過的']);
   });
 
+  test('不通過的作品頁說明原因，不洩漏作品內容', () => {
+    const id = submit(env).data.work_id;
+    review(id, 'hidden');
+    const res = env.get({ action: 'work', id });
+    assert.equal(res.error, 'WORK_REJECTED');
+    assert.equal(res.data, undefined);
+  });
+
   test('不通過的不佔件數，可以重投', () => {
     const id = submit(env).data.work_id;
     assert.equal(submit(env, { title: '第二件' }).error, 'LIMIT_REACHED');
@@ -351,7 +359,7 @@ describe('投票', () => {
   test('下架作品與範例作品不能投', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
     admin(env, 'updateWork', { work_id: workIds[0], patch: { status: 'hidden' } });
-    assert.equal(vote(workIds[0]).error, 'NOT_FOUND');
+    assert.equal(vote(workIds[0]).error, 'WORK_REJECTED');
     const sample = admin(env, 'addWork', {
       title: '範例煙火', author_name: '主辦方', link_url: 'https://example.com/sample', is_sample: true,
     }).data.work_id;
@@ -564,7 +572,7 @@ describe('管理後台', () => {
     admin(env, 'updateWork', { work_id: id, patch: { demo_table: '3' } });
     assert.equal(env.get({ action: 'work', id }).data.demo_table, '3');
     admin(env, 'updateWork', { work_id: id, patch: { status: 'hidden' } });
-    assert.equal(env.get({ action: 'work', id }).error, 'NOT_FOUND');
+    assert.equal(env.get({ action: 'work', id }).error, 'WORK_REJECTED');
     assert.equal(admin(env, 'updateWork', { work_id: id, patch: { status: 'weird' } }).error, 'VALIDATION');
   });
 
