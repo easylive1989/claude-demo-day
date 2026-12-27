@@ -305,11 +305,11 @@ describe('審核', () => {
     assert.equal(env.get({ action: 'work', id }).ok, true);
   });
 
-  test('未公開時列出投稿成功的作品，只有名稱、作者、類型', () => {
+  test('未公開時列出投稿成功的作品，只有名稱、作者、類型、是否待審', () => {
     const id = submit(env).data.work_id;
-    assert.deepEqual(wall(), { open: false, lineup: [{ title: '我的煙火', author_name: 'Paul', category: 'fireworks' }] });
+    assert.deepEqual(wall(), { open: false, lineup: [{ title: '我的煙火', author_name: 'Paul', category: 'fireworks', pending: true }] });
     review(id, 'published');
-    assert.equal(wall().lineup.length, 1);
+    assert.deepEqual(wall().lineup.map((w) => w.pending), [false], '通過後不再標審核中');
     review(id, 'hidden');
     assert.deepEqual(wall().lineup, [], '不通過的要移除');
   });

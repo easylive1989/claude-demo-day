@@ -175,7 +175,7 @@ function getWall_() {
 }
 
 /**
- * 作品牆頁面用。未公開時只給投稿名單：名稱、作者、類型，含待審、不含「不通過」。
+ * 作品牆頁面用。未公開時只給投稿名單：名稱、作者、類型、是否待審，不含「不通過」。
  * 不給作品編號與網址，公開前沒辦法從這裡打開作品。
  */
 function getWallOrLineup_() {
@@ -191,7 +191,7 @@ function listLineup_() {
   const lineup = readWorks_()
     .filter((w) => w.status !== 'hidden' && !w.is_sample)
     .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)))
-    .map((w) => ({ title: w.title, author_name: w.author_name, category: w.category }));
+    .map((w) => ({ title: w.title, author_name: w.author_name, category: w.category, pending: w.status === 'pending' }));
   cache.put(CACHE_KEYS.lineup, JSON.stringify(lineup), 30);
   return lineup;
 }

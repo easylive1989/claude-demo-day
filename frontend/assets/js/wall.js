@@ -11,7 +11,7 @@ const loading = document.getElementById('loading');
 const filters = document.getElementById('filters');
 
 let works = []; // null 代表作品牆還沒公開
-let lineup = []; // 未公開時的投稿名單，只有名稱、作者、類型
+let lineup = []; // 未公開時的投稿名單，只有名稱、作者、類型、是否待審
 let state = null;
 
 function statusText(s) {
@@ -33,7 +33,7 @@ function renderStatus() {
   document.getElementById('submit-link').hidden = !state.submission_open;
 }
 
-/** 未公開與公開後用同一個版面；未公開時作品不能點，右邊標「尚未公開」。 */
+/** 未公開與公開後用同一個版面；未公開時作品不能點，右邊標「審核中」或「尚未公開」。 */
 function renderWorks() {
   const open = Boolean(works);
   const all = works || lineup;
@@ -66,7 +66,7 @@ function renderWorks() {
   const voted = new Set(mine.voted);
   const sending = new Set(mine.pending.map((p) => p.work_id));
   const badgeOf = (w) => {
-    if (!open) return h('span', { class: 'work-badge is-closed' }, '尚未公開');
+    if (!open) return h('span', { class: 'work-badge is-closed' }, w.pending ? '審核中' : '尚未公開');
     if (sending.has(w.work_id)) return h('span', { class: 'work-badge' }, '送出中');
     if (voted.has(w.work_id)) return h('span', { class: 'work-badge is-voted' }, '已投');
     if (w.demo_table) return h('span', { class: 'work-badge' }, `Demo 桌 ${w.demo_table}`);
