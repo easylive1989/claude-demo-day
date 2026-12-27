@@ -175,8 +175,12 @@
               <input id="wall_opens_at" type="datetime-local" required aria-describedby="wall_opens_at-hint">
             </div>
             <div class="rule">
-              <div><label for="voting_opens_at">投票開放時間</label><span class="hint-line" id="voting_opens_at-hint">時間到會自動開放，關閉要自己按</span></div>
+              <div><label for="voting_opens_at">投票開放時間</label><span class="hint-line" id="voting_opens_at-hint">時間到會自動開放</span></div>
               <input id="voting_opens_at" type="datetime-local" required aria-describedby="voting_opens_at-hint">
+            </div>
+            <div class="rule">
+              <div><label for="voting_closes_at">投票關閉時間</label><span class="hint-line" id="voting_closes_at-hint">時間到會自動關閉，往後改就能延長</span></div>
+              <input id="voting_closes_at" type="datetime-local" required aria-describedby="voting_closes_at-hint">
             </div>
             <div class="rule">
               <div><label for="max_works_per_submitter">每人投稿上限</label><span class="hint-line" id="max_works_per_submitter-hint">同一個 Email 最多幾件</span></div>

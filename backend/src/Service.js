@@ -119,7 +119,16 @@ function isWallOpen_(config) {
   return config.wall_open || (config.wall_auto_open && now_() >= new Date(config.wall_opens_at));
 }
 
+function isVotingEnded_(config) {
+  return !isVotingOpen_(config) && (config.voting_ended || isVotingPastClose_(config));
+}
+
+function isVotingPastClose_(config) {
+  return config.voting_auto_close && now_() >= new Date(config.voting_closes_at);
+}
+
 function isVotingOpen_(config) {
+  if (isVotingPastClose_(config)) return false;
   return config.voting_open || (config.voting_auto_open && now_() >= new Date(config.voting_opens_at));
 }
 
@@ -471,7 +480,7 @@ function getPublicState_() {
     wall_opens_at: config.wall_auto_open ? config.wall_opens_at : '',
     voting_open: isVotingOpen_(config),
     voting_opens_at: config.voting_auto_open ? config.voting_opens_at : '',
-    voting_ended: config.voting_ended,
+    voting_ended: isVotingEnded_(config),
     votes_per_voter: config.votes_per_voter,
     allow_repeat: config.allow_repeat,
     server_time: now_().toISOString(),
@@ -507,7 +516,9 @@ function adminOverview_() {
   votes.forEach((v) => { voters[v.voter_id] = true; });
 
   return {
-    config: Object.assign({}, config, { wall_open: isWallOpen_(config), voting_open: isVotingOpen_(config) }),
+    config: Object.assign({}, config, {
+      wall_open: isWallOpen_(config), voting_open: isVotingOpen_(config), voting_ended: isVotingEnded_(config),
+    }),
     submission_open_effective: isSubmissionOpen_(config),
     works: works,
     stats: {
@@ -597,6 +608,7 @@ function adminImportLuma_(body) {
 /**
  * 作品牆與投票到點會自動開。到點後才手動關閉，要一起取消自動開放，否則關不起來；
  * 到點前關閉（例如活動前測試）不影響排程。改了時間就重新啟用。
+ * 投票到點也會自動關；之後才手動重新開放，要取消自動關閉。
  */
 function withSchedule_(patch) {
   const config = readConfig_();
@@ -615,8 +627,21 @@ function withSchedule_(patch) {
       next[name + '_auto_open'] = false;
     }
   });
+  if ('voting_closes_at' in patch) {
+    if (isNaN(time(patch.voting_closes_at))) throw new AppError_('VALIDATION', '投票關閉時間格式不正確');
+    if (time(patch.voting_closes_at) !== time(config.voting_closes_at)) next.voting_auto_close = true;
+  }
+  if ('voting_opens_at' in patch || 'voting_closes_at' in patch) {
+    const merged = Object.assign({}, config, patch);
+    if (time(merged.voting_closes_at) <= time(merged.voting_opens_at)) {
+      throw new AppError_('VALIDATION', '投票關閉時間要晚於開放時間');
+    }
+  }
   if ('voting_open' in patch) {
-    if (toBool_(patch.voting_open)) next.voting_ended = false;
+    if (toBool_(patch.voting_open)) {
+      next.voting_ended = false;
+      if (now_() >= new Date(config.voting_closes_at)) next.voting_auto_close = false;
+    }
     else if (isVotingOpen_(config)) next.voting_ended = now_() >= new Date(config.voting_opens_at);
   }
   return next;

@@ -144,12 +144,19 @@ function render() {
   $('updated').textContent = `${formatTime(data.server_time)} 更新，每 10 秒自動更新`;
 }
 
+/** 和開放時間同一天就只寫時分。 */
+function closeTime(c) {
+  const [day, time] = formatTime(c.voting_closes_at).split(' ');
+  return formatTime(c.voting_opens_at).startsWith(`${day} `) ? time : `${day} ${time}`;
+}
+
 // 依目前狀態判斷下一步；key 是要變成黑色主按鈕的那一格。
 // 投稿還開著時不標主按鈕，避免提早公開作品牆。
 function nextStep() {
   const c = data.config;
   if (c.voting_open) {
-    return c.wall_open ? { title: '投票中，時間到就關閉投票', key: 'vote' } : { title: '下一步：公開作品牆', key: 'wall' };
+    if (!c.wall_open) return { title: '下一步：公開作品牆', key: 'wall' };
+    return c.voting_auto_close ? { title: `投票中，${closeTime(c)} 自動關閉` } : { title: '投票中，時間到就關閉投票', key: 'vote' };
   }
   if (c.voting_ended) return { title: '投票已結束' };
   const waiting = pendingWorks().length;
@@ -170,7 +177,8 @@ function renderFlow() {
   $('flow-h').textContent = next.title;
   $('sub-when').textContent = `${formatTime(c.submission_deadline)} 截止`;
   $('wall-when').textContent = c.wall_auto_open ? `${formatTime(c.wall_opens_at)} 自動公開` : '不會自動公開';
-  $('vote-when').textContent = c.voting_auto_open ? `${formatTime(c.voting_opens_at)} 自動開放` : '不會自動開放';
+  $('vote-when').textContent = !c.voting_auto_open ? '不會自動開放'
+    : c.voting_auto_close ? `${formatTime(c.voting_opens_at)} 到 ${closeTime(c)}` : `${formatTime(c.voting_opens_at)} 開放`;
 
   setStep('sub', next, subOpen ? 'is-on' : 'is-done',
     subOpen ? '開放中' : '已關閉',
@@ -184,7 +192,7 @@ function renderFlow() {
 
   setStep('vote', next, c.voting_open ? 'is-on' : (c.voting_ended ? 'is-done' : ''),
     c.voting_open ? '開放中' : (c.voting_ended ? '已結束' : '未開放'),
-    c.voting_ended ? '名次看下面的「即時票數」' : c.wall_open ? `每人 ${c.votes_per_voter} 票，預計 20:25 關閉` : '作品牆公開後，大家才找得到作品',
+    c.voting_ended ? '名次看下面的「即時票數」' : c.wall_open ? `每人 ${c.votes_per_voter} 票，${c.voting_auto_close ? '時間到會自動開關' : '關閉要自己按'}` : '作品牆公開後，大家才找得到作品',
     c.voting_open ? '關閉投票' : (c.voting_ended ? '重新開放投票' : '開放投票'));
 }
 
@@ -487,6 +495,7 @@ function fillRules() {
   $('submission_deadline').value = toLocalInput(c.submission_deadline);
   $('wall_opens_at').value = toLocalInput(c.wall_opens_at);
   $('voting_opens_at').value = toLocalInput(c.voting_opens_at);
+  $('voting_closes_at').value = toLocalInput(c.voting_closes_at);
   $('allow_repeat').checked = c.allow_repeat;
   $('luma_check').checked = c.luma_check;
   rulesFilled = true;
@@ -500,6 +509,8 @@ $('rules').addEventListener('submit', (e) => {
   if (isNaN(wallOpensAt)) { toast('作品牆公開時間格式不正確', 'error'); return; }
   const votingOpensAt = new Date($('voting_opens_at').value);
   if (isNaN(votingOpensAt)) { toast('投票開放時間格式不正確', 'error'); return; }
+  const votingClosesAt = new Date($('voting_closes_at').value);
+  if (isNaN(votingClosesAt)) { toast('投票關閉時間格式不正確', 'error'); return; }
   busy(submitButton(e.target), '儲存中…', async () => {
     const saved = await setConfig({
       votes_per_voter: Number($('votes_per_voter').value),
@@ -508,6 +519,7 @@ $('rules').addEventListener('submit', (e) => {
       submission_deadline: deadline.toISOString(),
       wall_opens_at: wallOpensAt.toISOString(),
       voting_opens_at: votingOpensAt.toISOString(),
+      voting_closes_at: votingClosesAt.toISOString(),
       allow_repeat: $('allow_repeat').checked,
       luma_check: $('luma_check').checked,
     }, '規則已儲存');

@@ -668,6 +668,52 @@ describe('管理後台', () => {
       assert.equal(set({ voting_open: false }), '已結束');
     });
 
+    describe('到點自動關閉', () => {
+      const END = '2026-12-30T12:25:00Z'; // 20:25 台北
+
+      test('20:25 一到就不能投，手動開放的也一樣', () => {
+        importLuma(env, ['a@example.com']);
+        const id = submitApproved(env);
+        const vote = () => env.post({ action: 'vote', email: 'a@example.com', work_id: id });
+        set({ voting_open: true });
+        env.setNow('2026-12-30T12:24:59Z');
+        assert.equal(vote().ok, true);
+        env.setNow(END);
+        assert.equal(state(), '已結束');
+        assert.equal(admin(env, 'overview').data.config.voting_ended, true);
+        assert.equal(env.post({ action: 'vote', email: 'a@example.com', work_id: id }).error, 'VOTING_CLOSED');
+      });
+
+      test('自動關閉後可以重新開放，之後要手動關', () => {
+        env.setNow(END);
+        assert.equal(set({ voting_open: true }), '開放');
+        env.setNow('2026-12-30T13:00:00Z');
+        assert.equal(state(), '開放');
+        assert.equal(set({ voting_open: false }), '已結束');
+      });
+
+      test('關閉後把時間往後改，就會接著開放到新的時間', () => {
+        env.setNow(END);
+        assert.equal(state(), '已結束');
+        assert.equal(set({ voting_closes_at: '2026-12-30T12:35:00Z' }), '開放');
+        env.setNow('2026-12-30T12:35:00Z');
+        assert.equal(state(), '已結束');
+      });
+
+      test('提早手動關閉後，改關閉時間不會又打開', () => {
+        env.setNow(AT);
+        set({ voting_open: false });
+        assert.equal(set({ voting_closes_at: '2026-12-30T12:35:00Z' }), '已結束');
+      });
+
+      test('關閉時間要晚於開放時間', () => {
+        const bad = (patch) => admin(env, 'setConfig', { patch }).error;
+        assert.equal(bad({ voting_closes_at: AT }), 'VALIDATION');
+        assert.equal(bad({ voting_opens_at: END }), 'VALIDATION');
+        assert.equal(bad({ voting_closes_at: 'abc' }), 'VALIDATION');
+      });
+    });
+
     test('改開放時間會重新啟用', () => {
       env.setNow(AT);
       set({ voting_open: false });

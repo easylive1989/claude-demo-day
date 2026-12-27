@@ -34,6 +34,7 @@ export function seedDemo(env, base) {
       submission_deadline: new Date(Date.now() + 7 * DAY_MS).toISOString(),
       wall_opens_at: new Date(Date.now() + 8 * DAY_MS).toISOString(),
       voting_opens_at: new Date(Date.now() + 8 * DAY_MS + 20 * 60000).toISOString(),
+      voting_closes_at: new Date(Date.now() + 8 * DAY_MS + 45 * 60000).toISOString(),
       max_works_per_submitter: 1,
       submission_open: true,
       voting_open: true,

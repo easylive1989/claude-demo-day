@@ -41,6 +41,8 @@ const DEFAULT_CONFIG = {
   voting_open: false,
   voting_opens_at: '2026-12-30T20:00:00+08:00',
   voting_auto_open: true,
+  voting_closes_at: '2026-12-30T20:25:00+08:00',
+  voting_auto_close: true, // 到點自動關閉；之後手動重新開放就會取消，才開得起來
   voting_ended: false, // 開放時間過後才關閉；用來分辨「還沒開放」和「已結束」
   luma_check: true,
   max_works_per_submitter: 2,
