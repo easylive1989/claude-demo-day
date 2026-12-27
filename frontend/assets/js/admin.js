@@ -196,10 +196,11 @@ function renderFlow() {
     c.voting_open ? '關閉投票' : (c.voting_ended ? '重新開放投票' : '開放投票'));
 
   const won = winners();
-  const ready = c.voting_ended && won.length > 0;
+  const ready = !c.voting_open && won.length > 0; // 排程時間前試開再關閉，也可以拿那些票預演
   setStep('award', next, '',
-    ready ? '可以頒獎' : '還不能頒獎',
-    !c.voting_ended ? '投票結束後才能開啟' : !won.length ? '沒有作品得票'
+    !ready ? '還不能頒獎' : c.voting_ended ? '可以頒獎' : '可以預演',
+    !ready ? (c.voting_ended ? '沒有作品得票' : '投票結束後才能開啟')
+      : !c.voting_ended ? '投票還沒正式開始，會帶入目前的前 3 名'
       : won.length > 3 ? `前 3 名有同票，共 ${won.length} 件` : '用新分頁開啟，帶入前 3 名',
     '開啟頒獎動畫');
   $('award-toggle').disabled = !ready;
