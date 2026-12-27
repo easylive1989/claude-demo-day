@@ -115,6 +115,14 @@ function isSubmissionOpen_(config) {
   return true;
 }
 
+function isWallOpen_(config) {
+  return config.wall_open || (config.wall_auto_open && now_() >= new Date(config.wall_opens_at));
+}
+
+function isVotingOpen_(config) {
+  return config.voting_open || (config.voting_auto_open && now_() >= new Date(config.voting_opens_at));
+}
+
 // ---------- 作品 ----------
 
 function readWorks_() {
@@ -153,7 +161,7 @@ function listPublicWorks_() {
 
 /** 作品牆：未公開時不給清單。單件作品（投稿者手上的連結與 QR Code）不受影響。 */
 function getWall_() {
-  if (!readConfig_().wall_open) throw new AppError_('WALL_CLOSED', '作品牆還沒公開');
+  if (!isWallOpen_(readConfig_())) throw new AppError_('WALL_CLOSED', '作品牆還沒公開');
   return listPublicWorks_();
 }
 
@@ -162,7 +170,7 @@ function getWall_() {
  * 不給作品編號與網址，公開前沒辦法從這裡打開作品。
  */
 function getWallOrLineup_() {
-  return readConfig_().wall_open
+  return isWallOpen_(readConfig_())
     ? { open: true, works: listPublicWorks_() }
     : { open: false, lineup: listLineup_() };
 }
@@ -404,7 +412,7 @@ function castVote_(body) {
     return myVotesFrom_(voterId, effectiveVotes_(rows, config), config);
   }
 
-  if (!config.voting_open) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
+  if (!isVotingOpen_(config)) throw new AppError_('VOTING_CLOSED', '投票目前沒有開放');
   // 投過票的人已經檢查過，不用每票都重讀名單
   if (!rows.some((v) => v.voter_id === voterId)) requireRegistered_(email, config, '投票');
   const work = getPublicWork_(workId);
@@ -459,8 +467,10 @@ function getPublicState_() {
   return {
     submission_open: isSubmissionOpen_(config),
     submission_deadline: config.submission_deadline,
-    wall_open: config.wall_open,
-    voting_open: config.voting_open,
+    wall_open: isWallOpen_(config),
+    wall_opens_at: config.wall_auto_open ? config.wall_opens_at : '',
+    voting_open: isVotingOpen_(config),
+    voting_opens_at: config.voting_auto_open ? config.voting_opens_at : '',
     voting_ended: config.voting_ended,
     votes_per_voter: config.votes_per_voter,
     allow_repeat: config.allow_repeat,
@@ -497,7 +507,7 @@ function adminOverview_() {
   votes.forEach((v) => { voters[v.voter_id] = true; });
 
   return {
-    config: config,
+    config: Object.assign({}, config, { wall_open: isWallOpen_(config), voting_open: isVotingOpen_(config) }),
     submission_open_effective: isSubmissionOpen_(config),
     works: works,
     stats: {
@@ -584,15 +594,32 @@ function adminImportLuma_(body) {
   });
 }
 
-/** 關閉進行中的投票算「已結束」；重新開放，或關閉作品牆（例如活動前測試完）就回到「未開放」。 */
-function withVotingEnded_(patch) {
+/**
+ * 作品牆與投票到點會自動開。到點後才手動關閉，要一起取消自動開放，否則關不起來；
+ * 到點前關閉（例如活動前測試）不影響排程。改了時間就重新啟用。
+ */
+function withSchedule_(patch) {
+  const config = readConfig_();
+  const next = Object.assign({}, patch);
+  const time = (v) => new Date(v).getTime();
+  [['wall', '作品牆公開時間'], ['voting', '投票開放時間']].forEach(([name, label]) => {
+    const at = name + '_opens_at';
+    if (at in patch) {
+      if (isNaN(time(patch[at]))) throw new AppError_('VALIDATION', label + '格式不正確');
+      if (time(patch[at]) !== time(config[at])) {
+        next[name + '_auto_open'] = true;
+        if (name === 'voting') next.voting_ended = false;
+      }
+    }
+    if ((name + '_open') in patch && !toBool_(patch[name + '_open']) && now_() >= new Date(config[at])) {
+      next[name + '_auto_open'] = false;
+    }
+  });
   if ('voting_open' in patch) {
-    if (toBool_(patch.voting_open)) return Object.assign({}, patch, { voting_ended: false });
-    if (readConfig_().voting_open) return Object.assign({}, patch, { voting_ended: true });
-  } else if ('wall_open' in patch && !toBool_(patch.wall_open)) {
-    return Object.assign({}, patch, { voting_ended: false });
+    if (toBool_(patch.voting_open)) next.voting_ended = false;
+    else if (isVotingOpen_(config)) next.voting_ended = now_() >= new Date(config.voting_opens_at);
   }
-  return patch;
+  return next;
 }
 
 function adminAction_(body) {
@@ -602,7 +629,7 @@ function adminAction_(body) {
     case 'updateWork': return adminUpdateWork_(body);
     case 'addWork': return adminAddWork_(body);
     case 'setConfig':
-      writeConfig_(withVotingEnded_(body.patch || {}));
+      writeConfig_(withSchedule_(body.patch || {}));
       return adminOverview_();
     case 'lockStatus': return lockStatus_();
     case 'importLuma': return adminImportLuma_(body);

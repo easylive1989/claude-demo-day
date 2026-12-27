@@ -32,6 +32,8 @@ export function seedDemo(env, base) {
   admin('setConfig', {
     patch: {
       submission_deadline: new Date(Date.now() + 7 * DAY_MS).toISOString(),
+      wall_opens_at: new Date(Date.now() + 8 * DAY_MS).toISOString(),
+      voting_opens_at: new Date(Date.now() + 8 * DAY_MS + 20 * 60000).toISOString(),
       max_works_per_submitter: 1,
       submission_open: true,
       voting_open: true,
@@ -43,7 +45,6 @@ export function seedDemo(env, base) {
   ids.slice(0, REVIEWED).forEach((id) => admin('updateWork', { work_id: id, patch: { status: 'published' } }));
   VOTES.forEach((picks, i) => picks.forEach((w) => post({ action: 'vote', email: email('voter', i), work_id: ids[w] })));
   admin('setConfig', { patch: { voting_open: false } });
-  admin('setConfig', { patch: { wall_open: false } }); // 關閉作品牆會讓投票回到「未開放」
 }
 
 /** 範例作品：一頁會自動放煙火的 canvas，hue 決定顏色。 */

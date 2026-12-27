@@ -1,7 +1,7 @@
 import './emailhelp.js';
 import './connection.js';
 import { apiGet } from './api.js';
-import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene } from './ui.js';
+import { h, categoryOf, toast, prefersReducedMotion, isArtifact, clawdScene, formatDeadline } from './ui.js';
 import { addPending, currentVotes, getPending, getVoterEmail, newVoteId } from './voter.js';
 import { votes, flushPending, signIn, syncFromServer } from './votesync.js';
 
@@ -70,7 +70,7 @@ function renderDock() {
   } else if (state.voting_ended) {
     label = '投票已結束'; disabled = true; text = '感謝參與';
   } else if (!state.voting_open) {
-    label = '投票尚未開放'; disabled = true; text = '20:00 開放投票，先試玩吧';
+    label = '投票尚未開放'; disabled = true; text = state.voting_opens_at ? `${formatDeadline(state.voting_opens_at)}開放，先試玩吧` : '先試玩吧';
   } else if (votedHere && !state.allow_repeat) {
     label = mine.pending.some((p) => p.work_id === work.work_id) ? '送出中…' : '已投這件'; disabled = true;
   } else if (remaining <= 0) {

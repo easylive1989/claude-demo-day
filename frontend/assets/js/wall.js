@@ -1,6 +1,6 @@
 import './connection.js';
 import { apiGet } from './api.js';
-import { h, categoryOf, toast } from './ui.js';
+import { h, categoryOf, toast, formatDeadline } from './ui.js';
 import { currentVotes, getVoterEmail } from './voter.js';
 import { votes, flushPending, syncFromServer } from './votesync.js';
 
@@ -18,7 +18,7 @@ function statusText(s) {
   if (!works) return ['作品牆尚未公開', ''];
   if (s.voting_open) return ['投票進行中', 'is-live'];
   if (s.voting_ended) return ['投票已結束', 'is-off'];
-  return ['投票 20:00 開放', ''];
+  return [s.voting_opens_at ? `投票 ${formatDeadline(s.voting_opens_at)}開放` : '投票尚未開放', ''];
 }
 
 function renderStatus() {
@@ -41,7 +41,7 @@ function renderWorks() {
   document.getElementById('status-line').hidden = false;
   document.getElementById('lede').textContent = open
     ? `點開作品就能試玩，喜歡就用報名的 Email 投一票。每人 ${state.votes_per_voter} 票，${state.allow_repeat ? '同一件作品可以重複投' : '同一件作品只能投一次'}。`
-    : '投稿成功的作品會先列在這裡。作品牆公開後，點開就能試玩和投票。';
+    : `投稿成功的作品會先列在這裡。${state.wall_opens_at ? `${formatDeadline(state.wall_opens_at)}作品牆公開後` : '作品牆公開後'}，點開就能試玩和投票。`;
   filters.hidden = false;
   list.setAttribute('aria-label', open ? '作品列表' : '已投稿的作品');
 

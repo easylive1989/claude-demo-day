@@ -35,9 +35,13 @@ const DEFAULT_CONFIG = {
   allow_repeat: false,
   submission_open: true,
   submission_deadline: '2026-12-30T00:00:00+08:00',
-  wall_open: false,
+  wall_open: false, // 手動公開；實際是否公開看 isWallOpen_，投票同理
+  wall_opens_at: '2026-12-30T19:40:00+08:00',
+  wall_auto_open: true, // 到點自動公開；到點後手動關閉就會取消，才關得起來
   voting_open: false,
-  voting_ended: false, // 開放過又關閉；用來分辨「還沒開放」和「已結束」
+  voting_opens_at: '2026-12-30T20:00:00+08:00',
+  voting_auto_open: true,
+  voting_ended: false, // 開放時間過後才關閉；用來分辨「還沒開放」和「已結束」
   luma_check: true,
   max_works_per_submitter: 2,
   bonus_votes: 0,

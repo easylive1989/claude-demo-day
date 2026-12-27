@@ -228,6 +228,54 @@ describe('作品牆公開', () => {
     assert.equal(env.get({ action: 'works' }).error, 'WALL_CLOSED');
   });
 
+  describe('到點自動公開', () => {
+    const AT = '2026-12-30T11:40:00Z'; // 19:40 台北
+    const isOpen = () => {
+      const open = env.get({ action: 'state' }).data.wall_open;
+      assert.equal(env.get({ action: 'wall' }).data.open, open, '頁面與狀態要一致');
+      assert.equal(env.get({ action: 'works' }).ok, open);
+      assert.equal(admin(env, 'overview').data.config.wall_open, open);
+      return open;
+    };
+    const set = (patch) => { admin(env, 'setConfig', { patch }); env.clearCache(); };
+
+    test('19:40 前不公開，時間一到就公開，不受設定快取影響', () => {
+      env.setNow('2026-12-30T11:39:59Z');
+      assert.equal(isOpen(), false);
+      env.setNow(AT);
+      assert.equal(isOpen(), true);
+    });
+
+    test('提早試開再關閉，到點仍會自動公開', () => {
+      set({ wall_open: true });
+      assert.equal(isOpen(), true);
+      set({ wall_open: false });
+      assert.equal(isOpen(), false);
+      env.setNow(AT);
+      assert.equal(isOpen(), true);
+    });
+
+    test('到點後可以關閉，也可以再打開', () => {
+      env.setNow(AT);
+      set({ wall_open: false });
+      assert.equal(isOpen(), false);
+      set({ wall_opens_at: AT });
+      assert.equal(isOpen(), false, '沒改時間只存規則，不會又打開');
+      set({ wall_open: true });
+      assert.equal(isOpen(), true);
+    });
+
+    test('改公開時間會重新啟用自動公開', () => {
+      env.setNow(AT);
+      set({ wall_open: false });
+      set({ wall_opens_at: '2026-12-30T12:10:00Z' });
+      assert.equal(isOpen(), false);
+      env.setNow('2026-12-30T12:10:00Z');
+      assert.equal(isOpen(), true);
+      assert.equal(admin(env, 'setConfig', { patch: { wall_opens_at: 'abc' } }).error, 'VALIDATION');
+    });
+  });
+
   test('未公開時，單件作品連結與投票仍可用', () => {
     admin(env, 'setConfig', { patch: { voting_open: true } });
     assert.equal(env.get({ action: 'work', id: workId }).data.work_id, workId);
@@ -581,21 +629,53 @@ describe('管理後台', () => {
     assert.equal(admin(env, 'setConfig', { patch: { votes_per_voter: 'abc' } }).error, 'VALIDATION');
   });
 
-  test('分得出投票還沒開放與已結束', () => {
-    const set = (patch) => {
-      admin(env, 'setConfig', { patch });
-      env.clearCache();
-      return env.get({ action: 'state' }).data.voting_ended;
+  describe('投票到點自動開放', () => {
+    const state = () => {
+      const s = env.get({ action: 'state' }).data;
+      assert.equal(admin(env, 'overview').data.config.voting_open, s.voting_open);
+      return s.voting_open ? '開放' : (s.voting_ended ? '已結束' : '未開放');
     };
-    assert.equal(set({ voting_open: false }), false, '沒開放過就關閉，不算結束');
-    assert.equal(set({ wall_open: true }), false);
-    assert.equal(set({ voting_open: true }), false);
-    assert.equal(set({ voting_open: false }), true);
-    assert.equal(set({ voting_open: false }), true, '再關一次仍是已結束');
-    assert.equal(set({ votes_per_voter: 4 }), true, '改別的設定不影響');
-    assert.equal(set({ voting_open: true }), false, '重新開放');
-    set({ voting_open: false });
-    assert.equal(set({ wall_open: false }), false, '關閉作品牆就回到還沒開放');
+    const set = (patch) => { admin(env, 'setConfig', { patch }); env.clearCache(); return state(); };
+    const AT = '2026-12-30T12:00:00Z'; // 20:00 台北
+
+    test('20:00 一到就能投票', () => {
+      importLuma(env, ['a@example.com']);
+      const id = submitApproved(env);
+      const vote = () => env.post({ action: 'vote', email: 'a@example.com', work_id: id });
+      env.setNow('2026-12-30T11:59:59Z');
+      assert.equal(state(), '未開放');
+      assert.equal(vote().error, 'VOTING_CLOSED');
+      env.setNow(AT);
+      assert.equal(state(), '開放');
+      assert.equal(vote().ok, true);
+    });
+
+    test('活動前試開再關閉，回到未開放，到點仍會自動開放', () => {
+      assert.equal(set({ voting_open: false }), '未開放', '沒開放過就關閉');
+      assert.equal(set({ voting_open: true }), '開放');
+      assert.equal(set({ voting_open: false }), '未開放');
+      env.setNow(AT);
+      assert.equal(state(), '開放');
+    });
+
+    test('到點後關閉就是已結束，不會又自己打開，也可以重新開放', () => {
+      env.setNow(AT);
+      assert.equal(set({ voting_open: false }), '已結束');
+      assert.equal(set({ voting_open: false }), '已結束', '再關一次');
+      assert.equal(set({ votes_per_voter: 4, voting_opens_at: AT }), '已結束', '只存規則');
+      assert.equal(set({ wall_open: false }), '已結束', '關閉作品牆不影響');
+      assert.equal(set({ voting_open: true }), '開放');
+      assert.equal(set({ voting_open: false }), '已結束');
+    });
+
+    test('改開放時間會重新啟用', () => {
+      env.setNow(AT);
+      set({ voting_open: false });
+      assert.equal(set({ voting_opens_at: '2026-12-30T12:15:00Z' }), '未開放');
+      env.setNow('2026-12-30T12:15:00Z');
+      assert.equal(state(), '開放');
+      assert.equal(admin(env, 'setConfig', { patch: { voting_opens_at: 'abc' } }).error, 'VALIDATION');
+    });
   });
 
   test('設定存進試算表，清掉快取後仍正確', () => {

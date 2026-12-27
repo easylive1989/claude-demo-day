@@ -101,13 +101,13 @@
               <button class="btn is-small is-quiet" type="button" id="sub-toggle"></button>
             </li>
             <li class="flow-step">
-              <span class="flow-when">20:00</span>
+              <span class="flow-when" id="wall-when"></span>
               <h2>作品牆</h2>
               <p class="flow-state"><strong id="wall-state"></strong><span id="wall-detail"></span></p>
               <button class="btn is-small is-quiet" type="button" id="wall-toggle"></button>
             </li>
             <li class="flow-step">
-              <span class="flow-when">20:00 到 20:25</span>
+              <span class="flow-when" id="vote-when"></span>
               <h2>投票</h2>
               <p class="flow-state"><strong id="vote-state"></strong><span id="vote-detail"></span></p>
               <button class="btn is-small is-quiet" type="button" id="vote-toggle"></button>
@@ -169,6 +169,14 @@
             <div class="rule">
               <div><label for="submission_deadline">投稿截止時間</label><span class="hint-line" id="submission_deadline-hint">時間到會自動關閉投稿</span></div>
               <input id="submission_deadline" type="datetime-local" required aria-describedby="submission_deadline-hint">
+            </div>
+            <div class="rule">
+              <div><label for="wall_opens_at">作品牆公開時間</label><span class="hint-line" id="wall_opens_at-hint">時間到會自動公開審核通過的作品</span></div>
+              <input id="wall_opens_at" type="datetime-local" required aria-describedby="wall_opens_at-hint">
+            </div>
+            <div class="rule">
+              <div><label for="voting_opens_at">投票開放時間</label><span class="hint-line" id="voting_opens_at-hint">時間到會自動開放，關閉要自己按</span></div>
+              <input id="voting_opens_at" type="datetime-local" required aria-describedby="voting_opens_at-hint">
             </div>
             <div class="rule">
               <div><label for="max_works_per_submitter">每人投稿上限</label><span class="hint-line" id="max_works_per_submitter-hint">同一個 Email 最多幾件</span></div>
