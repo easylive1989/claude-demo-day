@@ -167,12 +167,8 @@ form.addEventListener('submit', async (event) => {
 });
 
 function showSuccess(result) {
-  const url = workUrl(result.work_id);
-  document.getElementById('success-qr').innerHTML = qrSvg(url);
-  const link = document.getElementById('success-link');
-  link.href = url;
-  link.textContent = url;
-  document.getElementById('success-open').href = url;
+  document.getElementById('success-lede').textContent = `「${result.title}」已經排進審核。`;
+  document.getElementById('success-qr').innerHTML = qrSvg(workUrl(result.work_id));
   document.getElementById('form-section').hidden = true;
   document.getElementById('success-section').hidden = false;
   window.scrollTo({ top: 0 });

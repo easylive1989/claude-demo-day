@@ -58,7 +58,7 @@ export class FireworksStage {
     this.rockets.push({ x, y: this.h + 10, vx: (Math.random() - 0.5) * 60, vy: -speed, targetY, color, size: o.size || 1 });
   }
 
-  /** 直接在某處爆開（揭曉時用）。 */
+  /** 直接在某處爆開。 */
   burst(x, y, color, size = 1) {
     const n = Math.round((70 + Math.random() * 50) * size);
     const kind = Math.random();

@@ -29,7 +29,7 @@ body.screen[data-mode='start'] { cursor: auto; }
   background: #faf9f5;
 }
 
-.stage, .interlude, .reveal, .start, .fireworks {
+.stage, .interlude, .start, .fireworks {
   position: fixed;
   inset: 0;
 }
@@ -93,8 +93,7 @@ body[data-mode='rotation'] .stage { visibility: visible; }
   z-index: 5;
   display: none;
 }
-body[data-mode='interlude'] .fireworks,
-body[data-mode='reveal'] .fireworks { display: block; }
+body[data-mode='interlude'] .fireworks { display: block; }
 
 /* ---------- 拍手煙火 ---------- */
 .interlude {
@@ -113,53 +112,6 @@ body[data-mode='interlude'] .interlude { display: flex; }
   border-radius: 1vh; background: var(--surface); overflow: hidden;
 }
 .meter span { display: block; height: 100%; width: 0; background: var(--clay); transition: width 0.08s linear; }
-
-/* ---------- 揭曉 ---------- */
-.reveal {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  z-index: 6;
-}
-body[data-mode='reveal'] .reveal { display: flex; }
-.reveal-inner {
-  max-width: 86vw;
-  padding: 6vh 7vw;
-  /* 讓文字在煙火前面仍然清楚 */
-  background: radial-gradient(closest-side, rgb(20 20 19 / 0.82), rgb(20 20 19 / 0.55) 70%, transparent);
-}
-.reveal .place {
-  font-family: var(--font-display);
-  font-size: 5vh;
-  color: var(--clay);
-  margin: 0;
-}
-.reveal .winner-title {
-  font-size: 11vh;
-  line-height: 1.1;
-  margin: 1.5vh 0;
-  overflow-wrap: anywhere;
-  text-shadow: 0 0 4vh rgb(20 20 19 / 0.9);
-}
-.reveal .winner-author { font-size: 4vh; color: var(--ink-soft); margin: 0; }
-.reveal .winner-votes { font-size: 3vh; color: var(--ink-faint); margin: 1vh 0 0; }
-.reveal .tie + .tie { margin-top: 4vh; }
-.reveal .intro { font-size: 10vh; }
-.reveal .sub { font-size: 3vh; color: var(--ink-soft); margin-top: 2vh; }
-
-.reveal .appear { animation: rise 0.9s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes rise {
-  from { opacity: 0; transform: translateY(4vh) scale(0.96); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-
-.podium { list-style: none; margin: 4vh 0 0; padding: 0; display: grid; gap: 2.4vh; text-align: left; }
-.podium li { display: grid; grid-template-columns: 8vh 1fr auto; align-items: baseline; gap: 2vw; }
-.podium .rank { font-family: var(--font-display); font-size: 6vh; color: var(--clay); }
-.podium .t { font-family: var(--font-display); font-size: 5vh; line-height: 1.2; }
-.podium .a { display: block; font-size: 2.4vh; color: var(--ink-soft); }
-.podium .v { font-size: 3vh; color: var(--ink-soft); }
 
 /* ---------- 開始畫面 ---------- */
 .start {

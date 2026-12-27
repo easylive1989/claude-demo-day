@@ -13,15 +13,15 @@
 | `index.html` | 作品牆（首頁），手機為作品列表。預設不公開，由後台開關 |
 | `submit.html` | 投稿頁，只收作品連結，檢查 Luma 報名名單，每人限投 1 件（上限可在後台「設定」改） |
 | `work.html?id=` | 作品詳情、iframe 試玩、投票（輸入報名 Email，每人 5 票） |
-| `screen.html` | 主螢幕：輪播作品、拍手煙火、頒獎揭曉 |
-| `admin.html` | 管理後台：開關投稿／作品牆／投票、揭曉、上下架、Demo 桌、規則、Luma 名單 |
+| `screen.html` | 主螢幕：輪播作品、拍手煙火 |
+| `admin.html` | 管理後台：開關投稿／作品牆／投票、審核投稿、Demo 桌、規則、Luma 名單 |
 
 試算表工作表：`Submitters`、`Works`、`Votes`、`Config`、`LumaList`。
 
 API（`?action=` 或 POST body 的 `action`）：
 
 - GET `works`、`work&id=`、`state`
-- POST `submit`、`vote`、`myvotes`、`admin`（`op`: overview / updateWork / addWork / setConfig / reveal / resetReveal / importLuma）
+- POST `submit`、`vote`、`myvotes`、`admin`（`op`: overview / updateWork / addWork / setConfig / importLuma）
 
 POST 一律用 `Content-Type: text/plain` 送 JSON，避開 Apps Script 不支援的 CORS preflight。
 
@@ -34,6 +34,8 @@ npm run dev       # http://localhost:8787 ，後台密碼 admin
 ```
 
 本機資料存在 `dev/data.json`，刪掉就重來。
+
+只想看每個階段的畫面，執行 `npm run demo`：附好十件範例投稿（七件已通過、三件待審）和票數，在後台切換階段即可。資料只在記憶體，每次啟動都重新開始。兩種方式都不會連到正式的 Google Sheet。
 
 ## 部署
 
@@ -69,10 +71,10 @@ GitHub Actions 部署時會用 `scripts/stamp-assets.sh` 替 CSS、JS 網址加�
 | 時間 | 後台操作 |
 |---|---|
 | 活動前 | 「Luma 報名名單」貼上 Luma 匯出的 CSV；「工作人員新增作品」放範例煙火 |
-| 現場 | 依 Demo 桌填桌號；有問題的作品改成「下架」 |
+| 現場 | 依 Demo 桌填桌號；在「待審」試玩後按「通過」或「不通過」，通過的才會上作品牆；審過後發現問題可以「改回待審」。不通過的不佔件數，投稿者可以重投 |
 | 20:00 | 投稿會在截止時間自動關閉；按「公開作品牆」，再按「開放投票」 |
-| 20:25 | 按「關閉投票」 |
-| 20:35 | 按「揭曉結果」，主螢幕約 4 秒內切到揭曉畫面，由主螢幕電腦按空白鍵逐一公布第三、二、一名 |
+| 20:25 | 投票期間後台「即時票數」每 10 秒更新一次；時間到按「關閉投票」 |
+| 20:35 | 主持人看後台「即時票數」的名次，口頭公布得獎；網站不公開名次 |
 
 ## 壓力測試
 
@@ -111,4 +113,3 @@ node dev/loadtest.mjs --api <Web App 網址> --voters 75 --votes 5 --mode spread
 - 投票以 Luma 報名的 Email 認人，不寄驗證信：知道別人報名 Email 的人，可以用掉對方的票，也查得到對方投了哪些作品。試算表的 `voter_id` 是 Email 算出的代碼，不直接寫出誰投給誰。
 - Claude Artifact 只准 claude.ai 嵌入：作品頁改成「開新分頁試玩」的卡片，主螢幕改放那件作品的大 QR Code。作者自己產生的 `/embed` 連結則照常嵌入。
 - 其他禁止被 iframe 嵌入的網站，作品頁會顯示空白，請用「新分頁試玩」；主螢幕遇到時按空白鍵跳過。
-- 揭曉動畫是新寫的版本，沒有沿用 Build Day 的程式。

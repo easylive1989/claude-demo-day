@@ -31,6 +31,13 @@ function submit(env, overrides = {}) {
   });
 }
 
+/** 投稿並由後台審核通過，回傳 work_id。 */
+function submitApproved(env, overrides) {
+  const id = submit(env, overrides).data.work_id;
+  assert.equal(admin(env, 'updateWork', { work_id: id, patch: { status: 'published' } }).ok, true);
+  return id;
+}
+
 const voter = (n) => `voter${n}@example.com`;
 
 describe('setup', () => {
@@ -45,7 +52,7 @@ describe('setup', () => {
     assert.equal(state.data.wall_open, false);
     assert.equal(state.data.voting_open, false);
     assert.equal(state.data.submission_open, true);
-    assert.equal(state.data.results, null);
+    assert.equal(state.data.voting_ended, false);
   });
 
   test('沒有密碼時 setup 會自動產生', () => {
@@ -63,10 +70,12 @@ describe('投稿', () => {
     admin(env, 'setConfig', { patch: { wall_open: true } });
   });
 
-  test('已報名者可投稿，作品立即出現在作品牆', () => {
+  test('已報名者可投稿，審核通過後才出現在作品牆', () => {
     const res = submit(env);
     assert.equal(res.ok, true, res.message);
     assert.match(res.data.work_id, /^w_/);
+    assert.deepEqual(env.get({ action: 'works' }).data, []);
+    admin(env, 'updateWork', { work_id: res.data.work_id, patch: { status: 'published' } });
     const works = env.get({ action: 'works' }).data;
     assert.equal(works.length, 1);
     assert.equal(works[0].title, '我的煙火');
@@ -117,7 +126,7 @@ describe('投稿', () => {
   });
 
   test('以 = 開頭的內容不會變成試算表公式', () => {
-    submit(env, { title: '=HYPERLINK("x")' });
+    submitApproved(env, { title: '=HYPERLINK("x")' });
     const row = env.sheets.Works.rows[1];
     assert.equal(row[2], '=HYPERLINK("x")');
     assert.equal(env.get({ action: 'works' }).data[0].title, '=HYPERLINK("x")');
@@ -125,7 +134,7 @@ describe('投稿', () => {
 
   describe('鎖與重送', () => {
     const ID = 'abcdef012345';
-    const works = () => env.get({ action: 'works' }).data;
+    const works = () => admin(env, 'overview').data.works;
 
     test('鎖被佔住時回 BUSY、不寫入，而且不久等', () => {
       env.lock.busy = true;
@@ -202,7 +211,7 @@ describe('作品牆公開', () => {
   beforeEach(() => {
     env = makeEnv();
     admin(env, 'setConfig', { patch: { luma_check: false } });
-    workId = submit(env, { category: 'game' }).data.work_id;
+    workId = submitApproved(env, { category: 'game' });
   });
 
   test('預設不公開，清單拿不到', () => {
@@ -230,6 +239,59 @@ describe('作品牆公開', () => {
   });
 });
 
+describe('審核', () => {
+  let env;
+  const review = (id, status) => admin(env, 'updateWork', { work_id: id, patch: { status } });
+  const wall = () => env.get({ action: 'wall' }).data;
+  beforeEach(() => {
+    env = makeEnv();
+    admin(env, 'setConfig', { patch: { luma_check: false, max_works_per_submitter: 1 } });
+  });
+
+  test('待審作品打不開也不能投票，會說明還在審核', () => {
+    admin(env, 'setConfig', { patch: { voting_open: true } });
+    const id = submit(env).data.work_id;
+    assert.equal(env.get({ action: 'work', id }).error, 'WORK_PENDING');
+    assert.equal(env.post({ action: 'vote', email: voter(1), work_id: id }).error, 'WORK_PENDING');
+    review(id, 'published');
+    assert.equal(env.get({ action: 'work', id }).ok, true);
+  });
+
+  test('未公開時列出投稿成功的作品，只有名稱、作者、類型', () => {
+    const id = submit(env).data.work_id;
+    assert.deepEqual(wall(), { open: false, lineup: [{ title: '我的煙火', author_name: 'Paul', category: 'fireworks' }] });
+    review(id, 'published');
+    assert.equal(wall().lineup.length, 1);
+    review(id, 'hidden');
+    assert.deepEqual(wall().lineup, [], '不通過的要移除');
+  });
+
+  test('投稿名單不含範例，公開後只列審核通過的', () => {
+    admin(env, 'addWork', { title: '範例', author_name: '主辦方', link_url: 'https://example.com/s', is_sample: true });
+    submit(env);
+    submitApproved(env, { email: 'b@example.com', title: '通過的' });
+    assert.deepEqual(wall().lineup.map((w) => w.title), ['我的煙火', '通過的']);
+    admin(env, 'setConfig', { patch: { wall_open: true } });
+    assert.equal(wall().open, true);
+    assert.equal(wall().lineup, undefined);
+    assert.deepEqual(wall().works.map((w) => w.title), ['範例', '通過的']);
+  });
+
+  test('不通過的不佔件數，可以重投', () => {
+    const id = submit(env).data.work_id;
+    assert.equal(submit(env, { title: '第二件' }).error, 'LIMIT_REACHED');
+    review(id, 'hidden');
+    assert.equal(submit(env, { title: '改好了' }).ok, true);
+  });
+
+  test('總覽有待審件數，手動新增的直接通過', () => {
+    submit(env);
+    admin(env, 'addWork', { title: '手動', author_name: '主辦方', link_url: 'https://example.com/m' });
+    const { stats } = admin(env, 'overview').data;
+    assert.deepEqual([stats.works, stats.pending, stats.published], [2, 1, 1]);
+  });
+});
+
 describe('投票', () => {
   let env;
   let workIds;
@@ -238,7 +300,7 @@ describe('投票', () => {
     admin(env, 'setConfig', { patch: { luma_check: false } });
     workIds = [];
     for (let i = 0; i < 7; i++) {
-      workIds.push(submit(env, { email: `u${i}@example.com`, title: `作品${i}`, category: 'game' }).data.work_id);
+      workIds.push(submitApproved(env, { email: `u${i}@example.com`, title: `作品${i}`, category: 'game' }));
     }
   });
 
@@ -324,8 +386,7 @@ describe('投票', () => {
     assert.equal(votesOf(workIds[0]), 1, '重複的票只算一次');
     assert.equal(votesOf(workIds[5]), 0, '第 6 票不算');
 
-    admin(env, 'reveal');
-    const results = env.get({ action: 'state' }).data.results;
+    const results = admin(env, 'overview').data.works;
     assert.equal(results.reduce((sum, r) => sum + r.votes, 0), 5);
   });
 
@@ -402,21 +463,21 @@ describe('投票', () => {
     assert.doesNotMatch(JSON.stringify(env.sheets.Votes.rows), /secret/);
   });
 
-  test('揭曉前不公開票數，揭曉後關閉投票並公布排名', () => {
+  test('票數與名次只有後台看得到，關閉投票後也不公開', () => {
     admin(env, 'setConfig', { patch: { voting_open: true, wall_open: true } });
     // 作品2: 3 票, 作品0: 2 票, 作品1: 2 票, 作品3: 1 票
     vote(workIds[2], voter(1)); vote(workIds[2], voter(2)); vote(workIds[2], voter(3));
     vote(workIds[0], voter(1)); vote(workIds[0], voter(2));
     vote(workIds[1], voter(3)); vote(workIds[1], voter(4));
     vote(workIds[3], voter(4));
-    assert.equal(env.get({ action: 'state' }).data.results, null);
     assert.equal(env.get({ action: 'works' }).data[0].votes, undefined);
 
-    admin(env, 'reveal');
+    admin(env, 'setConfig', { patch: { voting_open: false } });
     const state = env.get({ action: 'state' }).data;
     assert.equal(state.voting_open, false);
-    assert.equal(state.reveal_triggered, true);
-    const top = state.results.slice(0, 4).map((r) => [r.title, r.votes, r.rank]);
+    assert.equal(state.results, undefined);
+    assert.equal(env.get({ action: 'works' }).data[0].rank, undefined);
+    const top = admin(env, 'overview').data.works.sort((a, b) => a.rank - b.rank).slice(0, 4).map((r) => [r.title, r.votes, r.rank]);
     assert.deepEqual(top, [
       ['作品2', 3, 1],
       ['作品0', 2, 2],
@@ -428,13 +489,11 @@ describe('投票', () => {
 
   test('煙火主題加分會影響排名', () => {
     admin(env, 'setConfig', { patch: { voting_open: true, bonus_votes: 2 } });
-    const fw = submit(env, { email: 'fw@example.com', category: 'fireworks', title: '煙火' }).data.work_id;
+    const fw = submitApproved(env, { email: 'fw@example.com', category: 'fireworks', title: '煙火' });
     vote(workIds[0], voter(1)); vote(workIds[0], voter(2));
     vote(fw, voter(3));
-    admin(env, 'reveal');
-    const results = env.get({ action: 'state' }).data.results;
-    assert.equal(results[0].title, '煙火');
-    assert.equal(results[0].score, 3);
+    const first = admin(env, 'overview').data.works.filter((w) => w.rank === 1);
+    assert.deepEqual(first.map((w) => [w.title, w.votes]), [['煙火', 1]]);
   });
 });
 
@@ -501,7 +560,7 @@ describe('管理後台', () => {
 
   test('修改作品桌號與狀態', () => {
     admin(env, 'setConfig', { patch: { luma_check: false } });
-    const id = submit(env).data.work_id;
+    const id = submitApproved(env);
     admin(env, 'updateWork', { work_id: id, patch: { demo_table: '3' } });
     assert.equal(env.get({ action: 'work', id }).data.demo_table, '3');
     admin(env, 'updateWork', { work_id: id, patch: { status: 'hidden' } });
@@ -514,10 +573,21 @@ describe('管理後台', () => {
     assert.equal(admin(env, 'setConfig', { patch: { votes_per_voter: 'abc' } }).error, 'VALIDATION');
   });
 
-  test('可以取消揭曉', () => {
-    admin(env, 'reveal');
-    admin(env, 'resetReveal');
-    assert.equal(env.get({ action: 'state' }).data.reveal_triggered, false);
+  test('分得出投票還沒開放與已結束', () => {
+    const set = (patch) => {
+      admin(env, 'setConfig', { patch });
+      env.clearCache();
+      return env.get({ action: 'state' }).data.voting_ended;
+    };
+    assert.equal(set({ voting_open: false }), false, '沒開放過就關閉，不算結束');
+    assert.equal(set({ wall_open: true }), false);
+    assert.equal(set({ voting_open: true }), false);
+    assert.equal(set({ voting_open: false }), true);
+    assert.equal(set({ voting_open: false }), true, '再關一次仍是已結束');
+    assert.equal(set({ votes_per_voter: 4 }), true, '改別的設定不影響');
+    assert.equal(set({ voting_open: true }), false, '重新開放');
+    set({ voting_open: false });
+    assert.equal(set({ wall_open: false }), false, '關閉作品牆就回到還沒開放');
   });
 
   test('設定存進試算表，清掉快取後仍正確', () => {

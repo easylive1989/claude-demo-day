@@ -37,7 +37,7 @@ const DEFAULT_CONFIG = {
   submission_deadline: '2026-12-30T20:00:00+08:00',
   wall_open: false,
   voting_open: false,
-  reveal_triggered: false,
+  voting_ended: false, // 開放過又關閉；用來分辨「還沒開放」和「已結束」
   luma_check: true,
   max_works_per_submitter: 2,
   bonus_votes: 0,
@@ -56,6 +56,7 @@ const LIMITS = {
 
 const CACHE_KEYS = {
   works: 'works_v1',
+  lineup: 'lineup_v1',
   config: 'config_v1',
   lock: 'lock_v1',
 };

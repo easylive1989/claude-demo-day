@@ -237,7 +237,6 @@ export function mountTeaser(root) {
 
   return {
     launch: () => launch(),
-    canLaunch: !still,
     destroy() {
       cancelAnimationFrame(raf);
       sizes.disconnect();

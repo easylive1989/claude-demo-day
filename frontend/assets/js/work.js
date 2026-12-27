@@ -67,8 +67,8 @@ function renderDock() {
 
   if (work.is_sample) {
     label = '範例不參加投票'; disabled = true; text = '這是主辦方的範例作品';
-  } else if (state.reveal_triggered) {
-    label = '結果已揭曉'; disabled = true; text = '感謝參與，請看主螢幕';
+  } else if (state.voting_ended) {
+    label = '投票已結束'; disabled = true; text = '感謝參與';
   } else if (!state.voting_open) {
     label = '投票尚未開放'; disabled = true; text = '20:00 開放投票，先試玩吧';
   } else if (votedHere && !state.allow_repeat) {
@@ -79,7 +79,7 @@ function renderDock() {
   // 送出中的票還沒寫進後端，關掉頁面可能就不算了
   if (mine.pending.length) text = `${mine.pending.length} 票送出中，請先不要關掉頁面`;
 
-  const canVote = state.voting_open && !state.reveal_triggered && !work.is_sample;
+  const canVote = state.voting_open && !work.is_sample;
   document.getElementById('voter').hidden = !(email && canVote);
   document.getElementById('voter-email').textContent = email;
 
@@ -254,7 +254,7 @@ async function init() {
 }
 
 init();
-// 等投票開放或揭曉時自動更新按鈕狀態
+// 等投票開放或結束時自動更新按鈕狀態
 setInterval(() => { if (!document.hidden && work) refreshState(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && work) refreshState(); });
 addEventListener('online', () => { if (work) refreshState(); });

@@ -134,8 +134,10 @@ showView();
 
 function render() {
   renderFlow();
+  renderRanking();
+  renderReview();
   renderStats();
-  const editing = $('works').contains(document.activeElement);
+  const editing = $('works').contains(document.activeElement) && document.activeElement.matches('input');
   if (!editing) renderWorks();
   if (!rulesFilled) fillRules();
   $('luma-count').textContent = data.stats.luma;
@@ -146,12 +148,13 @@ function render() {
 // 投稿還開著時不標主按鈕，避免提早公開作品牆。
 function nextStep() {
   const c = data.config;
-  if (c.reveal_triggered) return { title: '結果已揭曉' };
   if (c.voting_open) {
     return c.wall_open ? { title: '投票中，時間到就關閉投票', key: 'vote' } : { title: '下一步：公開作品牆', key: 'wall' };
   }
-  if (data.submission_open_effective) return { title: '投稿進行中' };
-  if (data.stats.votes > 0) return { title: '下一步：揭曉結果', key: 'reveal' };
+  if (c.voting_ended) return { title: '投票已結束' };
+  const waiting = pendingWorks().length;
+  if (data.submission_open_effective) return { title: waiting ? `投稿進行中，${waiting} 件待審` : '投稿進行中' };
+  if (waiting) return { title: `下一步：審核 ${waiting} 件作品` };
   if (!c.wall_open) return { title: '下一步：公開作品牆', key: 'wall' };
   return { title: '下一步：開放投票', key: 'vote' };
 }
@@ -160,32 +163,29 @@ function renderFlow() {
   const c = data.config;
   const subOpen = data.submission_open_effective;
   const next = nextStep();
+  const waiting = pendingWorks().length;
+  const shown = `${c.wall_open ? '顯示' : '公開後顯示'} ${data.stats.published} 件${waiting ? '，待審的不會出現' : ''}`;
   $('flow-h').textContent = next.title;
   $('sub-when').textContent = `${formatTime(c.submission_deadline)} 截止`;
 
   setStep('sub', next, subOpen ? 'is-on' : 'is-done',
     subOpen ? '開放中' : '已關閉',
-    subOpen ? '時間到會自動關閉' : (c.submission_open ? '已過截止時間，要延長請到「設定」改' : '目前不收新作品'),
+    subOpen ? '時間到會自動關閉，新投稿先進待審' : (c.submission_open ? '已過截止時間，要延長請到「設定」改' : '目前不收新作品'),
     c.submission_open ? '關閉投稿' : '重新開放投稿');
 
   setStep('wall', next, c.wall_open ? 'is-on' : '',
     c.wall_open ? '公開中' : '未公開',
-    c.wall_open ? '所有人都看得到作品清單' : '只有單件作品的連結能開',
+    shown,
     c.wall_open ? '關閉作品牆' : '公開作品牆');
 
-  setStep('vote', next, c.voting_open ? 'is-on' : (c.reveal_triggered ? 'is-done' : ''),
-    c.voting_open ? '開放中' : '未開放',
-    c.wall_open ? `每人 ${c.votes_per_voter} 票` : '作品牆公開後，大家才找得到作品',
-    c.voting_open ? '關閉投票' : '開放投票');
-
-  setStep('reveal', next, c.reveal_triggered ? 'is-done' : '',
-    c.reveal_triggered ? '已揭曉' : '還沒揭曉',
-    c.reveal_triggered ? '主螢幕正在揭曉名次' : '揭曉時會同時關閉投票',
-    c.reveal_triggered ? '取消揭曉' : '揭曉結果');
+  setStep('vote', next, c.voting_open ? 'is-on' : (c.voting_ended ? 'is-done' : ''),
+    c.voting_open ? '開放中' : (c.voting_ended ? '已結束' : '未開放'),
+    c.voting_ended ? '名次看下面的「即時票數」' : c.wall_open ? `每人 ${c.votes_per_voter} 票` : '作品牆公開後，大家才找得到作品',
+    c.voting_open ? '關閉投票' : (c.voting_ended ? '重新開放投票' : '開放投票'));
 }
 
 function setStep(prefix, next, cls, stateText, detail, buttonText) {
-  const btn = $(prefix === 'reveal' ? 'reveal-btn' : `${prefix}-toggle`);
+  const btn = $(`${prefix}-toggle`);
   btn.closest('.flow-step').className = `flow-step ${cls}`;
   btn.classList.toggle('is-quiet', next.key !== prefix);
   btn.textContent = buttonText;
@@ -193,21 +193,132 @@ function setStep(prefix, next, cls, stateText, detail, buttonText) {
   $(`${prefix}-detail`).textContent = detail;
 }
 
+// ---------- 即時票數 ----------
+
+const RANK_TOP = 10; // 作品多時先列前 10 名
+const rankRows = new Map(); // work_id → <li>，沿用同一列，長條才會平滑變長
+let rankAll = false;
+
+function renderRanking() {
+  const c = data.config;
+  const s = data.stats;
+  $('ranking').hidden = !(c.voting_open || c.voting_ended || s.votes);
+  if ($('ranking').hidden) return;
+  const ignored = s.votes_ignored ? `，另有 ${s.votes_ignored} 票不計入` : '';
+  $('ranking-note').textContent = `${s.votes} 票，${s.voters} 人投過${ignored}`;
+
+  // 後端的名次已經算進煙火主題加分，長條也用同樣的分數
+  const ranked = data.works.filter((w) => w.rank)
+    .map((w) => ({ ...w, extra: w.bonus ? c.bonus_votes : 0 }))
+    .sort((a, b) => (a.rank - b.rank) || (b.votes - a.votes) || a.submitted_at.localeCompare(b.submitted_at));
+  const max = Math.max(1, ...ranked.map((w) => w.votes + w.extra));
+  const shown = rankAll ? ranked : ranked.slice(0, RANK_TOP);
+
+  const rows = shown.map((w) => {
+    const row = rankRows.get(w.work_id) || h('li', {}, h('span', { class: 'rank-no' }), h('div', { class: 'rank-work' }),
+      h('div', { class: 'rank-bar', 'aria-hidden': 'true' }, h('span', { style: 'width: 0' })), h('span', { class: 'rank-votes' }));
+    const [no, work, bar, votes] = row.children;
+    row.className = w.votes && w.rank <= 3 ? 'is-top' : '';
+    no.replaceChildren(h('span', { class: 'visually-hidden' }, '第 '), String(w.rank), h('span', { class: 'visually-hidden' }, ' 名'));
+    work.replaceChildren(h('strong', {}, w.title), h('span', {}, w.author_name));
+    bar.firstChild.style.width = `${((w.votes + w.extra) / max) * 100}%`;
+    votes.replaceChildren(String(w.votes), h('small', {}, w.extra ? ` 票，加 ${w.extra}` : ' 票'));
+    return [w.work_id, row];
+  });
+  rankRows.clear();
+  rows.forEach(([id, row]) => rankRows.set(id, row));
+  // 順序沒變就不搬動，長條的動畫才不會中斷
+  rows.forEach(([, row], i) => {
+    const at = $('ranking-list').children[i];
+    if (at !== row) $('ranking-list').insertBefore(row, at || null);
+  });
+  while ($('ranking-list').children.length > rows.length) $('ranking-list').lastChild.remove();
+
+  $('ranking-more').hidden = ranked.length <= RANK_TOP;
+  $('ranking-more').textContent = rankAll ? `只看前 ${RANK_TOP} 名` : `顯示全部 ${ranked.length} 件`;
+}
+$('ranking-more').addEventListener('click', () => { rankAll = !rankAll; renderRanking(); });
+
+// ---------- 審核 ----------
+
+const VERDICT = { published: '已通過', hidden: '不通過', pending: '已改回待審' };
+const reviewing = new Map(); // work_id → 正在寫入的狀態
+let lastReview = null; // { id, title, from, to }，用來復原上一次的決定
+let reviewDrawn = '';
+
+const pendingWorks = () => data.works.filter((w) => w.status === 'pending')
+  .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+
+async function review(work, status, { undo = false } = {}) {
+  if (reviewing.has(work.work_id)) return;
+  reviewing.set(work.work_id, status);
+  render();
+  try {
+    await write('updateWork', { work_id: work.work_id, patch: { status } });
+    lastReview = undo ? null : { id: work.work_id, title: work.title, from: work.status, to: status };
+    // 先更新畫面，不等整份資料重讀
+    data.works = data.works.map((w) => (w.work_id === work.work_id ? { ...w, status } : w));
+    data.stats.published = data.works.filter((w) => w.status === 'published').length;
+    if (undo) toast(`已復原「${work.title}」`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  reviewing.delete(work.work_id);
+  render();
+  if (document.activeElement === document.body) $('review-h').focus({ preventScroll: true });
+  load();
+}
+
+function renderReview() {
+  const waiting = pendingWorks();
+  // 每 10 秒會更新一次，沒有變化就不重畫，鍵盤焦點才不會跳掉
+  const next = JSON.stringify([waiting, [...reviewing], lastReview, data.stats.works > 0]);
+  if (next === reviewDrawn) return;
+  reviewDrawn = next;
+
+  $('review-note').textContent = waiting.length ? `${waiting.length} 件，審核通過才會出現在作品牆`
+    : data.stats.works ? '都審完了，有新投稿會出現在這裡' : '有人投稿後會出現在這裡';
+
+  const last = lastReview && data.works.find((w) => w.work_id === lastReview.id && w.status === lastReview.to);
+  $('review-last').replaceChildren(...(last ? [
+    h('span', {}, `${VERDICT[lastReview.to]}「${last.title}」`),
+    h('button', {
+      type: 'button', disabled: reviewing.has(last.work_id), onclick: () => review(last, lastReview.from, { undo: true }),
+    }, reviewing.has(last.work_id) ? '復原中…' : '復原'),
+  ] : []));
+
+  $('review-list').replaceChildren(...waiting.map((w) => {
+    const to = reviewing.get(w.work_id);
+    const button = (status, label, cls) => h('button', {
+      class: `btn is-small ${cls}${to === status ? ' is-busy' : ''}`, type: 'button', disabled: Boolean(to),
+      'aria-label': `${label}「${w.title}」`, onclick: () => review(w, status),
+    }, to === status ? '處理中…' : label);
+    return h('li', {},
+      h('div', { class: 'review-work' }, h('strong', {}, w.title),
+        h('span', { class: 'sub' }, `${categoryOf(w.category).label}，${formatTime(w.submitted_at)} 投稿`)),
+      h('div', { class: 'review-who' }, w.author_name, h('span', { class: 'sub' }, w.email)),
+      h('div', { class: 'review-actions' },
+        h('a', { class: 'btn is-small is-quiet', href: w.link_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `試玩「${w.title}」` }, '試玩'),
+        button('hidden', '不通過', 'is-quiet'),
+        button('published', '通過', '')));
+  }));
+}
+
 function renderStats() {
   const s = data.stats;
-  const ignored = s.votes_ignored ? `，另有 ${s.votes_ignored} 票不計入` : '';
-  $('stats').textContent = s.works ? `${s.works} 件，上架 ${s.published} 件。${s.votes} 票，${s.voters} 人投過${ignored}` : '';
+  $('stats').textContent = s.works ? `通過 ${s.published} 件，不通過 ${data.works.filter((w) => w.status === 'hidden').length} 件` : '';
 }
 
 function renderWorks() {
-  const works = [...data.works].sort((a, b) => (b.votes - a.votes) || a.submitted_at.localeCompare(b.submitted_at));
+  const works = data.works.filter((w) => w.status !== 'pending').sort((a, b) => ((a.rank ?? Infinity) - (b.rank ?? Infinity) || 0) || a.submitted_at.localeCompare(b.submitted_at));
   $('works-table').hidden = !works.length;
   $('works-empty').hidden = works.length > 0;
   $('works').replaceChildren(...works.map((w) => {
     const update = (patch) => updateWork(w.work_id, patch, row);
-    const status = h('select', { 'aria-label': `${w.title} 的狀態`, onchange: (e) => update({ status: e.target.value }) },
-      ...[['published', '上架'], ['hidden', '下架'], ['pending', '待審']].map(([v, label]) =>
-        h('option', { value: v, selected: w.status === v }, label)));
+    const moving = reviewing.has(w.work_id);
+    const back = h('button', {
+      class: 'review-back', type: 'button', disabled: moving, 'aria-label': `把「${w.title}」改回待審`, onclick: () => review(w, 'pending'),
+    }, moving ? '處理中…' : '改回待審');
     const table = h('input', {
       type: 'text', value: w.demo_table, maxlength: 20, 'aria-label': `${w.title} 的 Demo 桌`,
       onchange: (e) => update({ demo_table: e.target.value }),
@@ -221,7 +332,7 @@ function renderWorks() {
         h('span', { class: 'sub' }, `${categoryOf(w.category).label}，${formatTime(w.submitted_at)}`)),
       h('td', { class: 'who' }, w.author_name, h('span', { class: 'sub' }, w.email)),
       h('td', { class: 'table-cell' }, table),
-      h('td', { class: 'status-cell' }, status),
+      h('td', { class: 'status-cell' }, h('span', { class: 'review-state' }, w.status === 'published' ? '通過' : '不通過'), back),
       h('td', { class: 'marks' },
         h('label', {}, bonus, '加分'),
         h('label', {}, sample, '範例')));
@@ -333,8 +444,8 @@ async function setConfig(patch, message) {
   }
 }
 
-const FLOW_BUTTONS = ['sub-toggle', 'wall-toggle', 'vote-toggle', 'reveal-btn'].map($);
-/** 流程按鈕一次只處理一個，其他三個先停用。 */
+const FLOW_BUTTONS = ['sub-toggle', 'wall-toggle', 'vote-toggle'].map($);
+/** 流程按鈕一次只處理一個，其他的先停用。 */
 const flowBusy = (id, text, task) => busy($(id), text, task, FLOW_BUTTONS.filter((b) => b.id !== id));
 
 $('sub-toggle').addEventListener('click', () => {
@@ -351,26 +462,8 @@ $('wall-toggle').addEventListener('click', () => {
 
 $('vote-toggle').addEventListener('click', () => {
   const open = !data.config.voting_open;
-  if (open && data.config.reveal_triggered) {
-    toast('已經揭曉了，要先取消揭曉才能再開放投票', 'error');
-    return;
-  }
   flowBusy('vote-toggle', open ? '開放中…' : '關閉中…',
     () => setConfig({ voting_open: open }, open ? '已開放投票' : '已關閉投票'));
-});
-
-$('reveal-btn').addEventListener('click', () => {
-  const revealed = data.config.reveal_triggered;
-  if (!revealed && !confirm('確定要揭曉結果嗎？投票會同時關閉，主螢幕會開始揭曉動畫。')) return;
-  flowBusy('reveal-btn', revealed ? '取消中…' : '揭曉中…', async () => {
-    try {
-      data = await write(revealed ? 'resetReveal' : 'reveal');
-      toast(revealed ? '已取消揭曉' : '開始揭曉');
-      render();
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
 });
 
 // ---------- 規則 ----------

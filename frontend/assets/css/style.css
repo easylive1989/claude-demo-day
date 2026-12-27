@@ -201,7 +201,7 @@ h2 { font-size: var(--step-2); }
   main:has(#filters:not([hidden])) .works { grid-template-columns: 1fr; }
   #count { width: 100%; }
 }
-.work-row a {
+.work-row > * {
   display: grid;
   grid-template-columns: 0.75rem 1fr auto;
   gap: 0.25rem 0.9rem;
@@ -320,6 +320,20 @@ h2 { font-size: var(--step-2); }
 .artifact-note { margin: 0.5rem 0 0; padding: 0.7rem 0.9rem; border-radius: var(--radius-s); background: var(--surface); color: var(--ink-soft); font-size: var(--step--1); }
 
 /* ---------- 投稿成功 ---------- */
+.review-steps { list-style: none; margin: 1.6rem 0 0; padding: 0; }
+.review-steps li { position: relative; padding: 0 0 1.1rem 2rem; }
+.review-steps li:last-child { padding-bottom: 0; }
+.review-steps li::before {
+  content: ''; position: absolute; left: 0; top: 0.35rem; width: 1rem; height: 1rem;
+  border: 3px solid var(--line-strong); border-radius: 50%; background: var(--paper);
+}
+.review-steps li.is-done::before { border-color: var(--cactus); background: var(--cactus); }
+.review-steps li:not(:last-child)::after {
+  content: ''; position: absolute; left: calc(0.5rem - 1px); top: 1.45rem; bottom: -0.35rem; width: 2px; background: var(--line-strong);
+}
+.review-steps strong { display: block; font-weight: 600; }
+.review-steps span { color: var(--ink-soft); font-size: var(--step--1); }
+
 .success {
   display: grid;
   gap: 1.5rem;
@@ -333,14 +347,6 @@ h2 { font-size: var(--step-2); }
   background: #fff;
 }
 .qr svg { display: block; width: 100%; height: auto; }
-.link-box {
-  display: block;
-  padding: 0.8rem 1rem;
-  border-radius: var(--radius-s);
-  background: var(--field);
-  overflow-wrap: anywhere;
-  font-size: var(--step--1);
-}
 
 /* ---------- 作品詳情 ---------- */
 .work-head { margin-top: 1rem; display: grid; gap: 0.6rem; }

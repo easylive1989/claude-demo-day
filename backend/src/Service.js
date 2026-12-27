@@ -157,14 +157,40 @@ function getWall_() {
   return listPublicWorks_();
 }
 
+/**
+ * 作品牆頁面用。未公開時只給投稿名單：名稱、作者、類型，含待審、不含「不通過」。
+ * 不給作品編號與網址，公開前沒辦法從這裡打開作品。
+ */
+function getWallOrLineup_() {
+  return readConfig_().wall_open
+    ? { open: true, works: listPublicWorks_() }
+    : { open: false, lineup: listLineup_() };
+}
+
+function listLineup_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(CACHE_KEYS.lineup);
+  if (cached) return JSON.parse(cached);
+  const lineup = readWorks_()
+    .filter((w) => w.status !== 'hidden' && !w.is_sample)
+    .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)))
+    .map((w) => ({ title: w.title, author_name: w.author_name, category: w.category }));
+  cache.put(CACHE_KEYS.lineup, JSON.stringify(lineup), 30);
+  return lineup;
+}
+
 function invalidateWorks_() {
-  CacheService.getScriptCache().remove(CACHE_KEYS.works);
+  CacheService.getScriptCache().removeAll([CACHE_KEYS.works, CACHE_KEYS.lineup]);
 }
 
 function getPublicWork_(workId) {
   const work = listPublicWorks_().find((w) => w.work_id === workId);
-  if (!work) throw new AppError_('NOT_FOUND', '找不到這件作品');
-  return work;
+  if (work) return work;
+  // 投稿者手上已經有 QR Code，待審時要說明原因，不要只說找不到
+  if (readWorks_().some((w) => w.work_id === workId && w.status === 'pending')) {
+    throw new AppError_('WORK_PENDING', '這件作品還在審核，通過後就能試玩。');
+  }
+  throw new AppError_('NOT_FOUND', '找不到這件作品');
 }
 
 // ---------- 驗證 ----------
@@ -248,7 +274,8 @@ function submitWork_(body) {
       submitter = { submitter_id: newId_('s'), name: name, email: email, created_at: now_().toISOString() };
       submitters.append(submitter);
     }
-    const count = rows.filter((w) => w.submitter_id === submitter.submitter_id).length;
+    // 審核不通過的不佔件數，投稿者改好可以重投
+    const count = rows.filter((w) => w.submitter_id === submitter.submitter_id && w.status !== 'hidden').length;
     if (count >= config.max_works_per_submitter) {
       throw new AppError_('LIMIT_REACHED', '每人最多投稿 ' + config.max_works_per_submitter + ' 件作品，你已達上限');
     }
@@ -260,7 +287,7 @@ function submitWork_(body) {
       author_name: name,
       category: category,
       link_url: linkUrl,
-      status: 'published',
+      status: 'pending', // 後台審核通過才會上作品牆
       demo_table: '',
       is_sample: false,
       bonus: category === 'fireworks',
@@ -430,11 +457,10 @@ function getPublicState_() {
     submission_deadline: config.submission_deadline,
     wall_open: config.wall_open,
     voting_open: config.voting_open,
-    reveal_triggered: config.reveal_triggered,
+    voting_ended: config.voting_ended,
     votes_per_voter: config.votes_per_voter,
     allow_repeat: config.allow_repeat,
     server_time: now_().toISOString(),
-    results: config.reveal_triggered ? computeRanking_(config).slice(0, 10) : null,
   };
 }
 
@@ -473,6 +499,7 @@ function adminOverview_() {
     stats: {
       works: works.length,
       published: works.filter((w) => w.status === 'published').length,
+      pending: works.filter((w) => w.status === 'pending').length,
       votes: votes.length,
       votes_ignored: raw.length - votes.length,
       voters: Object.keys(voters).length,
@@ -512,7 +539,7 @@ function adminUpdateWork_(body) {
   });
 }
 
-/** 工作人員直接新增作品（例如範例煙火），不檢查報名與件數。 */
+/** 工作人員直接新增作品（例如範例煙火），不檢查報名與件數，也不用審核。 */
 function adminAddWork_(body) {
   const work = {
     work_id: newId_('w'),
@@ -553,6 +580,17 @@ function adminImportLuma_(body) {
   });
 }
 
+/** 關閉進行中的投票算「已結束」；重新開放，或關閉作品牆（例如活動前測試完）就回到「未開放」。 */
+function withVotingEnded_(patch) {
+  if ('voting_open' in patch) {
+    if (toBool_(patch.voting_open)) return Object.assign({}, patch, { voting_ended: false });
+    if (readConfig_().voting_open) return Object.assign({}, patch, { voting_ended: true });
+  } else if ('wall_open' in patch && !toBool_(patch.wall_open)) {
+    return Object.assign({}, patch, { voting_ended: false });
+  }
+  return patch;
+}
+
 function adminAction_(body) {
   checkAdmin_(body.password);
   switch (body.op) {
@@ -560,13 +598,7 @@ function adminAction_(body) {
     case 'updateWork': return adminUpdateWork_(body);
     case 'addWork': return adminAddWork_(body);
     case 'setConfig':
-      writeConfig_(body.patch || {});
-      return adminOverview_();
-    case 'reveal':
-      writeConfig_({ voting_open: false, reveal_triggered: true });
-      return adminOverview_();
-    case 'resetReveal':
-      writeConfig_({ reveal_triggered: false });
+      writeConfig_(withVotingEnded_(body.patch || {}));
       return adminOverview_();
     case 'lockStatus': return lockStatus_();
     case 'importLuma': return adminImportLuma_(body);

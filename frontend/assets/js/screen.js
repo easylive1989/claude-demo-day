@@ -21,7 +21,6 @@ let timer = null;
 let state = null;
 let offline = false;
 let micReady = false;
-let reveal = null; // { steps, at }
 
 // ---------- 資料 ----------
 
@@ -54,14 +53,6 @@ async function pollState() {
     offline = true;
   }
   renderChip();
-  if (!state) return;
-  if (state.reveal_triggered && body.dataset.mode !== 'reveal' && body.dataset.mode !== 'start') {
-    enterReveal(state.results || []);
-  } else if (!state.reveal_triggered && body.dataset.mode === 'reveal') {
-    reveal = null;
-    stage.stop();
-    startRotation();
-  }
 }
 
 function renderChip() {
@@ -70,7 +61,7 @@ function renderChip() {
   else if (paused && body.dataset.mode === 'rotation') text = '已暫停（按 P 繼續）';
   else if (state?.voting_open) text = `投票進行中，每人 ${state.votes_per_voter} 票`;
   else if (state?.submission_open) text = '投稿開放中，20:00 截止';
-  $('status-chip').textContent = body.dataset.mode === 'reveal' ? '' : text;
+  $('status-chip').textContent = text;
 }
 
 // ---------- 作品輪播 ----------
@@ -183,76 +174,10 @@ function startInterlude() {
 let interludeCleanup = () => {};
 
 function onClap(strength) {
-  const mode = body.dataset.mode;
-  if (mode !== 'interlude' && mode !== 'reveal') return;
+  if (body.dataset.mode !== 'interlude') return;
   const count = 1 + Math.round(strength * 5);
   for (let i = 0; i < count; i++) {
     setTimeout(() => stage.launch({ size: 0.7 + strength * 0.6 }), i * 90);
-  }
-}
-
-// ---------- 揭曉 ----------
-
-const PLACE = { 1: '第一名', 2: '第二名', 3: '第三名' };
-
-function enterReveal(results) {
-  clearTimeout(timer);
-  interludeCleanup();
-  $('frame-holder').replaceChildren();
-  setMode('reveal');
-  stage.stop();
-  stage.start();
-
-  const winners = results.filter((r) => r.rank <= 3 && r.votes > 0);
-  const ranks = [...new Set(winners.map((r) => r.rank))].sort((a, b) => b - a);
-  const steps = [{ type: 'intro' }];
-  ranks.forEach((rank) => steps.push({ type: 'place', rank, works: winners.filter((r) => r.rank === rank) }));
-  steps.push({ type: 'podium', works: winners });
-  reveal = { steps, at: 0 };
-  renderRevealStep();
-}
-
-function renderRevealStep() {
-  const step = reveal.steps[reveal.at];
-  const inner = $('reveal-inner');
-  if (step.type === 'intro') {
-    const none = reveal.steps.length <= 2;
-    inner.replaceChildren(h('div', { class: 'appear' },
-      h('h1', { class: 'intro' }, '人氣投票揭曉'),
-      h('p', { class: 'sub' }, none ? '這次沒有收到任何票' : '前三名是…')));
-    for (let i = 0; i < 4; i++) setTimeout(() => stage.launch({ size: 0.8 }), i * 400);
-    return;
-  }
-  if (step.type === 'place') {
-    inner.replaceChildren(...step.works.map((w) => h('div', { class: 'tie appear' },
-      h('p', { class: 'place' }, PLACE[step.rank]),
-      h('h1', { class: 'winner-title' }, w.title),
-      h('p', { class: 'winner-author' }, w.author_name),
-      h('p', { class: 'winner-votes' }, `${w.votes} 票`))));
-    const color = categoryOf(step.works[0].category).color;
-    const shots = step.rank === 1 ? 26 : 8;
-    for (let i = 0; i < shots; i++) {
-      setTimeout(() => stage.launch({ color: i % 3 === 2 ? undefined : color, size: step.rank === 1 ? 1.3 : 1 }),
-        300 + i * (step.rank === 1 ? 180 : 260));
-    }
-    return;
-  }
-  inner.replaceChildren(h('div', { class: 'appear' },
-    h('h1', { class: 'intro', style: 'font-size:7vh' }, '恭喜得獎者'),
-    h('ol', { class: 'podium' }, ...step.works.map((w) => h('li', {},
-      h('span', { class: 'rank' }, w.rank),
-      h('span', {}, h('span', { class: 't' }, w.title), h('span', { class: 'a' }, w.author_name)),
-      h('span', { class: 'v' }, `${w.votes} 票`)))),
-    h('p', { class: 'sub' }, '謝謝每一位投稿和投票的人')));
-}
-
-function nextRevealStep() {
-  if (!reveal) return;
-  if (reveal.at < reveal.steps.length - 1) {
-    reveal.at++;
-    renderRevealStep();
-  } else {
-    for (let i = 0; i < 6; i++) setTimeout(() => stage.launch(), i * 200);
   }
 }
 
@@ -273,8 +198,7 @@ async function begin() {
     .then(() => { micReady = true; })
     .catch(() => { micReady = false; });
   await Promise.all([refreshWorks(), pollState()]);
-  if (state?.reveal_triggered) enterReveal(state.results || []);
-  else startRotation();
+  startRotation();
 }
 
 $('start-btn').addEventListener('click', begin);
@@ -291,8 +215,6 @@ document.addEventListener('keydown', (e) => {
     if (embedded) window.frameElement.dispatchEvent(new Event('leave-screen'));
     else if (document.fullscreenElement) document.exitFullscreen();
     else enterFullscreen();
-  } else if (mode === 'reveal') {
-    if (key === ' ' || key === 'arrowright' || key === 'enter') { e.preventDefault(); nextRevealStep(); }
   } else if (key === ' ' || key === 'arrowright') {
     e.preventDefault();
     if (mode === 'interlude') return;

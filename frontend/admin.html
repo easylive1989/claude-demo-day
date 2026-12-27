@@ -112,24 +112,36 @@
               <p class="flow-state"><strong id="vote-state"></strong><span id="vote-detail"></span></p>
               <button class="btn is-small is-quiet" type="button" id="vote-toggle"></button>
             </li>
-            <li class="flow-step">
-              <span class="flow-when">20:35</span>
-              <h2>揭曉</h2>
-              <p class="flow-state"><strong id="reveal-state"></strong><span id="reveal-detail"></span></p>
-              <button class="btn is-small is-quiet" type="button" id="reveal-btn"></button>
-            </li>
           </ol>
+        </section>
+
+        <section class="ranking" id="ranking" aria-labelledby="ranking-h" hidden>
+          <div class="works-title">
+            <h2 id="ranking-h">即時票數</h2>
+            <p id="ranking-note"></p>
+          </div>
+          <ol id="ranking-list"></ol>
+          <button class="review-back" type="button" id="ranking-more" hidden></button>
+        </section>
+
+        <section class="review" aria-labelledby="review-h">
+          <div class="works-title">
+            <h2 id="review-h" tabindex="-1">待審</h2>
+            <p id="review-note"></p>
+          </div>
+          <p class="review-last" id="review-last" role="status"></p>
+          <ul id="review-list"></ul>
         </section>
 
         <section class="works-section" aria-labelledby="works-h">
           <div class="section-head">
             <div class="works-title">
-              <h2 id="works-h">作品</h2>
+              <h2 id="works-h">已審核</h2>
               <p id="stats"></p>
             </div>
             <button class="btn is-quiet is-small" type="button" id="add-open">手動新增作品</button>
           </div>
-          <p class="works-empty" id="works-empty" hidden>還沒有作品。有人投稿後會自動出現在這裡。</p>
+          <p class="works-empty" id="works-empty" hidden>還沒有審核過的作品。</p>
           <table class="admin-table" id="works-table">
             <thead>
               <tr>

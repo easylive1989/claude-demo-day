@@ -12,12 +12,13 @@ const loading = document.getElementById('loading');
 const filters = document.getElementById('filters');
 
 let works = []; // null 代表作品牆還沒公開
+let lineup = []; // 未公開時的投稿名單，只有名稱、作者、類型
 let state = null;
 let teaser = null;
 
 function votingText(s) {
-  if (s.reveal_triggered) return ['結果已揭曉', 'is-off'];
   if (s.voting_open) return ['投票進行中', 'is-live'];
+  if (s.voting_ended) return ['投票已結束', 'is-off'];
   return ['投票 20:00 開放', ''];
 }
 
@@ -30,7 +31,7 @@ function renderStatus() {
   const { remaining } = currentVotes(state.votes_per_voter);
   document.getElementById('my-votes').textContent = !state.voting_open ? ''
     : getVoterEmail() ? `你還有 ${remaining} 票` : `每人 ${state.votes_per_voter} 票`;
-  document.getElementById('submit-link').hidden = !state.submission_open || !works;
+  document.getElementById('submit-link').hidden = !state.submission_open;
 }
 
 /** 未公開時改放插圖；每 30 秒會重新整理，所以只掛載一次。 */
@@ -38,22 +39,35 @@ function renderTeaser(closed) {
   document.getElementById('teaser').hidden = !closed;
   document.getElementById('status-line').hidden = closed;
   if (closed) {
-    document.getElementById('teaser-submit').hidden = !state.submission_open;
-    if (!teaser) {
-      teaser = mountTeaser(document.getElementById('teaser-scene'));
-      document.getElementById('teaser-launch').hidden = !teaser.canLaunch;
-    }
+    document.getElementById('teaser-h').textContent = lineup.length ? `已收到 ${lineup.length} 件作品` : '作品牆還沒公開';
+    document.getElementById('teaser-note').textContent = lineup.length
+      ? '都在發射筒裡等著升空。作品牆公開後，就能在這一頁試玩和投票。'
+      : '投稿成功的作品會先列在這裡，公開後就能試玩和投票。';
+    if (!teaser) teaser = mountTeaser(document.getElementById('teaser-scene'));
   } else if (teaser) {
     teaser.destroy();
     teaser = null;
   }
 }
 
+/** 未公開時的投稿名單：不能點，公開後才打得開。 */
+function renderLineup() {
+  list.setAttribute('aria-label', '已投稿的作品');
+  list.replaceChildren(...lineup.map((w) => {
+    const cat = categoryOf(w.category);
+    return h('li', { class: 'work-row' }, h('div', {},
+      h('span', { class: 'spark', style: `--spark: ${cat.color}`, 'aria-hidden': 'true' }),
+      h('span', { class: 'work-title' }, w.title),
+      h('span', { class: 'work-meta' }, `${w.author_name}・${cat.label}`)));
+  }));
+}
+
 function renderWorks() {
   document.getElementById('lede').hidden = !works;
   filters.hidden = !works;
   renderTeaser(!works);
-  if (!works) { list.replaceChildren(); return; }
+  if (!works) { renderLineup(); return; }
+  list.setAttribute('aria-label', '作品列表');
   const filter = filters.querySelector('input:checked').value;
   const mine = currentVotes();
   const voted = new Set(mine.voted);
@@ -89,19 +103,11 @@ function renderWorks() {
   }));
 }
 
-async function fetchWorks() {
-  try {
-    return await apiGet('works', {}, { timeout: READ_TIMEOUT });
-  } catch (err) {
-    if (err.code === 'WALL_CLOSED') return null;
-    throw err;
-  }
-}
-
 async function refresh() {
   try {
-    const [nextWorks, nextState] = await Promise.all([fetchWorks(), apiGet('state', {}, { timeout: READ_TIMEOUT })]);
-    works = nextWorks;
+    const [wall, nextState] = await Promise.all(['wall', 'state'].map((action) => apiGet(action, {}, { timeout: READ_TIMEOUT })));
+    works = wall.open ? wall.works : null;
+    lineup = wall.lineup || [];
     state = nextState;
     loader.hidden = true;
     renderStatus();
@@ -114,7 +120,6 @@ async function refresh() {
 }
 
 filters.addEventListener('change', renderWorks);
-document.getElementById('teaser-launch').addEventListener('click', () => teaser?.launch());
 refresh();
 // 上次沒送完的票，打開作品牆時補送
 votes.addEventListener('change', () => { if (state) { renderStatus(); renderWorks(); } });

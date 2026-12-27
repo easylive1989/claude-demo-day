@@ -1,6 +1,6 @@
 /**
  * Web App 入口。
- * GET  ?action=works | work&id= | state
+ * GET  ?action=wall | works | work&id= | state
  * POST body(JSON, Content-Type: text/plain) {action: submit | vote | myvotes | admin, ...}
  */
 
@@ -8,6 +8,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   return respond_(() => {
     switch (p.action) {
+      case 'wall': return getWallOrLineup_();
       case 'works': return getWall_();
       case 'work': return getPublicWork_(p.id);
       case 'state': return getPublicState_();
@@ -59,7 +60,7 @@ function setup() {
   Object.keys(DEFAULT_CONFIG).forEach((key) => {
     if (existing.indexOf(key) < 0) table.append({ key: key, value: DEFAULT_CONFIG[key] });
   });
-  CacheService.getScriptCache().removeAll([CACHE_KEYS.config, CACHE_KEYS.works]);
+  CacheService.getScriptCache().removeAll([CACHE_KEYS.config, CACHE_KEYS.works, CACHE_KEYS.lineup]);
 
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('ADMIN_PASSWORD')) {

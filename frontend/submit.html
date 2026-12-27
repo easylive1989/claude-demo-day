@@ -21,7 +21,7 @@
       <p class="lede">新年煙火、互動小遊戲，或任何你用 Claude 做的東西都可以。每人限投 1 件，12/30 晚上 8 點截止。</p>
       <ol class="steps">
         <li>先把作品部署到網路上（GitHub Pages、Vercel、Claude Artifact 分享連結都行）。</li>
-        <li>貼上作品網址送出就完成。作品牆公開後，大家就能試玩和投票。</li>
+        <li>貼上作品網址送出就完成。審核通過後，會在作品牆公開時一起上架。</li>
       </ol>
 
       <div id="closed" class="form-error" hidden></div>
@@ -73,17 +73,20 @@
     </section>
 
     <section id="success-section" hidden>
-      <h1>作品已送出</h1>
-      <p class="lede">我們收到你的作品了，作品牆公開時會一起列出來。把這個 QR Code 放在 Demo 桌上，大家掃了就能試玩和投票。</p>
+      <h1>投稿成功</h1>
+      <p class="lede" id="success-lede"></p>
+      <ol class="review-steps">
+        <li class="is-done"><strong>已收到作品</strong><span>作品名稱會先出現在投稿列表</span></li>
+        <li><strong>等待主辦方審核</strong><span>確認連結打得開、內容適合現場播放</span></li>
+        <li><strong>作品牆公開後上架</strong><span>審核通過的作品，大家就能試玩和投票</span></li>
+      </ol>
       <div class="success">
-        <div class="qr" id="success-qr"></div>
         <div>
-          <p style="margin:0 0 0.4rem;color:var(--ink-faint)">作品頁</p>
-          <a class="link-box" id="success-link" href="#"></a>
+          <h2>你的作品 QR Code</h2>
+          <p style="margin:0.4rem 0 0;color:var(--ink-soft)">先截圖存起來，放在 Demo 桌上給大家掃。審核通過後才打得開。</p>
         </div>
-        <div style="display:flex;gap:0.8rem;flex-wrap:wrap">
-          <a class="btn" id="success-open" href="#">打開作品頁</a>
-        </div>
+        <div class="qr" id="success-qr"></div>
+        <div><a class="btn" href="./">看投稿列表</a></div>
       </div>
     </section>
   </main>
