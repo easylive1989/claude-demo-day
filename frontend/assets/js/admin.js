@@ -1,5 +1,5 @@
 import { apiPost } from './api.js';
-import { EXECUTIONS_URL } from './config.js';
+import { AWARD_URL, EXECUTIONS_URL } from './config.js';
 import { h, categoryOf, toast, formatTime } from './ui.js';
 import { describe, displayKey } from './displays.js';
 
@@ -158,7 +158,7 @@ function nextStep() {
     if (!c.wall_open) return { title: '下一步：公開作品牆', key: 'wall' };
     return c.voting_auto_close ? { title: `投票中，${closeTime(c)} 自動關閉` } : { title: '投票中，時間到就關閉投票', key: 'vote' };
   }
-  if (c.voting_ended) return { title: '投票已結束' };
+  if (c.voting_ended) return winners().length ? { title: '下一步：頒獎', key: 'award' } : { title: '投票已結束' };
   const waiting = pendingWorks().length;
   if (data.submission_open_effective) return { title: waiting ? `投稿進行中，${waiting} 件待審` : '投稿進行中' };
   if (waiting) return { title: `下一步：審核 ${waiting} 件作品` };
@@ -194,6 +194,34 @@ function renderFlow() {
     c.voting_open ? '開放中' : (c.voting_ended ? '已結束' : '未開放'),
     c.voting_ended ? '名次看下面的「即時票數」' : c.wall_open ? `每人 ${c.votes_per_voter} 票，${c.voting_auto_close ? '時間到會自動開關' : '關閉要自己按'}` : '作品牆公開後，大家才找得到作品',
     c.voting_open ? '關閉投票' : (c.voting_ended ? '重新開放投票' : '開放投票'));
+
+  const won = winners();
+  const ready = c.voting_ended && won.length > 0;
+  setStep('award', next, '',
+    ready ? '可以頒獎' : '還不能頒獎',
+    !c.voting_ended ? '投票結束後才能開啟' : !won.length ? '沒有作品得票'
+      : won.length > 3 ? `前 3 名有同票，共 ${won.length} 件` : '用新分頁開啟，帶入前 3 名',
+    '開啟頒獎動畫');
+  $('award-toggle').disabled = !ready;
+}
+
+/** 前 3 名，同票的都算；沒有人投的不列。 */
+function winners() {
+  return data.works.filter((w) => w.votes && w.rank && w.rank <= 3)
+    .sort((a, b) => (a.rank - b.rank) || (b.votes - a.votes) || a.submitted_at.localeCompare(b.submitted_at));
+}
+
+/** hideTeams：動畫的設定頁先遮住名字，投影時才不會提早看到得獎者。 */
+function awardUrl() {
+  const params = new URLSearchParams();
+  winners().forEach((w, i) => {
+    params.set(`category${i + 1}`, `第 ${w.rank} 名`);
+    params.set(`team${i + 1}`, `${w.title}（${w.author_name}）`);
+    params.set(`theme${i + 1}`, 'fireworks');
+    params.set(`music${i + 1}`, 'night-sky-fireworks');
+  });
+  params.set('hideTeams', '1');
+  return `${AWARD_URL}?${params}`;
 }
 
 function setStep(prefix, next, cls, stateText, detail, buttonText) {
@@ -472,6 +500,8 @@ $('vote-toggle').addEventListener('click', () => {
   flowBusy('vote-toggle', open ? '開放中…' : '關閉中…',
     () => setConfig({ voting_open: open }, open ? '已開放投票' : '已關閉投票'));
 });
+
+$('award-toggle').addEventListener('click', () => window.open(awardUrl(), '_blank', 'noopener'));
 
 // ---------- 規則 ----------
 

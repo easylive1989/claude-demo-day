@@ -4,6 +4,9 @@ const PROD_API_URL = 'https://script.google.com/macros/s/AKfycbzUWn29UIgZDWzAZh6
 /** Apps Script 的「執行項目」頁，寫入卡住時到這裡終止（要有專案權限的帳號）。 */
 export const EXECUTIONS_URL = 'https://script.google.com/home/projects/1tVbVeVmTkyAPZj2uCRrAWVtAP5fEGM9t9RHbVRQwlP9OpYXDJ1UqiD1Q/executions';
 
+/** 頒獎動畫，得獎名單用網址參數帶過去。 */
+export const AWARD_URL = 'https://paul-learning.dev/award_ceremony/index.html';
+
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 export const API_URL = isLocal || !PROD_API_URL ? '/api' : PROD_API_URL;
