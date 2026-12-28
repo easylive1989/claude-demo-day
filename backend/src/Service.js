@@ -19,6 +19,8 @@ function newId_(prefix) {
 
 // 投稿頁會自動重試，所以不必在後端久等（同時執行數也有上限）
 const SUBMIT_LOCK_MS = 8000;
+// 投票人多，排隊的請求會占滿 Google 的同時執行上限，所以早點讓出名額，由手機錯開重送
+const VOTE_LOCK_MS = 3000;
 const LOCK_STUCK_SECONDS = 10; // 平常一兩秒就放開，超過就當作卡住
 
 /** 記下誰從什麼時候開始佔著鎖，給後台判斷有沒有卡住。記錄失敗不影響寫入。 */
@@ -437,7 +439,7 @@ function castVote_(body) {
   withLock_('投票', () => {
     table.append(row);
     SpreadsheetApp.flush();
-  });
+  }, VOTE_LOCK_MS);
   rows.push(row);
   return myVotesFrom_(voterId, effectiveVotes_(rows, config), config);
 }

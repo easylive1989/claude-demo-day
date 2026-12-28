@@ -6,6 +6,7 @@ import { addPending, currentVotes, getPending, getVoterEmail, newVoteId } from '
 import { votes, flushPending, signIn, syncFromServer } from './votesync.js';
 
 const READ_TIMEOUT = 20000;
+const SLOW_VOTE = 10000; // 送出超過這麼久，就說明票已存好、會自動重送
 const workId = new URLSearchParams(location.search).get('id') || '';
 const loading = document.getElementById('loading');
 const voteBtn = document.getElementById('vote-btn');
@@ -53,9 +54,14 @@ function renderDock() {
   if (shells.children.length !== total) {
     shells.replaceChildren(...Array.from({ length: total }, () => h('span', { class: 'shell' })));
   }
-  [...shells.children].forEach((el, i) => el.classList.toggle('is-spent', i >= total - spent));
+  [...shells.children].forEach((el, i) => {
+    const sending = i >= total - spent && i < total - spent + mine.pending.length;
+    el.classList.toggle('is-sending', sending);
+    el.classList.toggle('is-spent', i >= total - spent && !sending);
+  });
 
   const votedHere = mine.voted.includes(work.work_id);
+  const sendingHere = mine.pending.some((p) => p.work_id === work.work_id);
   let label = '投這件一票';
   let disabled = false;
   const email = getVoterEmail();
@@ -68,12 +74,15 @@ function renderDock() {
   } else if (!state.voting_open) {
     label = '投票尚未開放'; disabled = true; text = state.voting_opens_at ? `${formatDeadline(state.voting_opens_at)}開放，先試玩吧` : '先試玩吧';
   } else if (votedHere && !state.allow_repeat) {
-    label = mine.pending.some((p) => p.work_id === work.work_id) ? '送出中…' : '已投這件'; disabled = true;
+    label = sendingHere ? '送出中…' : '已投這件'; disabled = true;
   } else if (remaining <= 0) {
     label = '票已用完'; disabled = true; text = `${total} 票都投完了，謝謝你`;
   }
   // 送出中的票還沒寫進後端，關掉頁面可能就不算了
-  if (mine.pending.length) text = `${mine.pending.length} 票送出中，請先不要關掉頁面`;
+  if (mine.pending.length) {
+    text = mine.pending.some((p) => Date.now() - p.at > SLOW_VOTE)
+      ? '網路有點慢，票已存在手機，會自動重送' : `${mine.pending.length} 票送出中，請先不要關掉頁面`;
+  }
 
   const canVote = state.voting_open && !work.is_sample;
   document.getElementById('voter').hidden = !(email && canVote);
@@ -81,15 +90,15 @@ function renderDock() {
 
   voteBtn.textContent = label;
   voteBtn.disabled = disabled;
+  voteBtn.classList.toggle('is-busy', label === '送出中…');
   note.textContent = text;
 }
 
 function celebrate(color) {
   if (prefersReducedMotion()) return;
-  const live = [...shells.children].filter((el) => !el.classList.contains('is-spent'));
-  const shell = live[live.length - 1];
+  const shell = shells.querySelector('.is-spent'); // 剛確認送達的那一顆
   if (shell) {
-    const clone = shell.cloneNode();
+    const clone = h('span', { class: 'shell' });
     const rect = shell.getBoundingClientRect();
     Object.assign(clone.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, margin: 0, zIndex: 25 });
     clone.classList.add('is-launching');
@@ -115,11 +124,11 @@ function celebrate(color) {
   setTimeout(() => burst.remove(), 1700);
 }
 
-// 按下就先更新畫面、放煙火，票在背景送出（見 votesync.js）；送到後才說「投好了」
+// 按下先存在手機並顯示「送出中」，背景送出與重送見 votesync.js；後端確認後才放煙火、說「投好了」
 function castVote() {
-  celebrate(categoryOf(work.category).color);
   addPending({ vote_id: newVoteId(), email: getVoterEmail(), work_id: work.work_id, title: work.title, at: Date.now() });
   renderDock();
+  setTimeout(renderDock, SLOW_VOTE + 100);
   flushPending();
 }
 
@@ -167,6 +176,7 @@ emailForm.addEventListener('submit', async (e) => {
   emailOk.disabled = true;
   emailInput.readOnly = true;
   emailOk.textContent = '確認中…';
+  emailOk.classList.add('is-busy');
   try {
     await signIn(email);
   } catch (err) {
@@ -176,6 +186,7 @@ emailForm.addEventListener('submit', async (e) => {
     emailOk.disabled = false;
     emailInput.readOnly = false;
     emailOk.textContent = label;
+    emailOk.classList.remove('is-busy');
   }
   const cancelled = !emailDialog.open;
   emailDialog.close();
@@ -187,7 +198,8 @@ emailForm.addEventListener('submit', async (e) => {
 });
 
 votes.addEventListener('change', () => renderDock());
-votes.addEventListener('sent', () => {
+votes.addEventListener('sent', ({ detail }) => {
+  if (work && detail.item.work_id === work.work_id) celebrate(categoryOf(work.category).color);
   if (state && !getPending().length) toast(`投好了，還有 ${currentVotes(state.votes_per_voter).remaining} 票`);
 });
 votes.addEventListener('failed', async ({ detail }) => {

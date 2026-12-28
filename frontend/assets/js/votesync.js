@@ -74,7 +74,8 @@ export async function flushPending() {
   emit('change');
   clearTimeout(retryTimer);
   if (results.includes('retry')) {
-    retryTimer = setTimeout(flushPending, RETRY_DELAYS[Math.min(retryCount++, RETRY_DELAYS.length - 1)]);
+    // 加上隨機，大家才不會同時重送
+    retryTimer = setTimeout(flushPending, RETRY_DELAYS[Math.min(retryCount++, RETRY_DELAYS.length - 1)] * (0.5 + Math.random()));
   } else {
     retryCount = 0;
   }

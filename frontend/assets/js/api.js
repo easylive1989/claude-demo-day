@@ -19,6 +19,11 @@ async function request(url, init, { retries = 1, timeout = 0 } = {}) {
       const json = await res.json();
       report(true); // 有收到後端回覆就算連得上，不管內容是不是錯誤
       if (json.ok) return json.data;
+      // 人多時 Google 試算表偶爾會出錯，跟忙碌一樣可以重送（投票和投稿都有編號，不會重複寫入）
+      if (json.error === 'INTERNAL') {
+        console.warn(json.message);
+        Object.assign(json, { error: 'BUSY', message: '系統忙碌中，請稍後再試一次' });
+      }
       // 鎖等太久時再試一次，其他錯誤直接回報
       if (json.error === 'BUSY' && attempt < retries) {
         await new Promise((r) => setTimeout(r, 800 + Math.random() * 1200));
